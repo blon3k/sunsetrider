@@ -14,15 +14,17 @@ export const RIGS = {
 }
 const CELL = 294 // (sunsetrider's cell width, its fit's px)
 
-/** each rig's skeleton (json), atlas (text) and pages (images) */
+/** a skeleton (json), its atlas (text) and pages (images), from public/spine/<n> */
+export async function loadSpine(n) {
+  const [json, atlas] = await Promise.all([fetch(`spine/${n}/${n}.json`).then((r) => r.json()), fetch(`spine/${n}/${n}.atlas`).then((r) => r.text())])
+  const pages = {}
+  for (const p of new TextureAtlas(atlas).pages) pages[p.name] = await image(`spine/${n}/${p.name}`)
+  return { json, atlas, pages }
+}
+/** each rig's */
 export async function loadRigs() {
   const out = {}
-  await Promise.all(Object.keys(RIGS).map(async (n) => {
-    const [json, atlas] = await Promise.all([fetch(`spine/${n}/${n}.json`).then((r) => r.json()), fetch(`spine/${n}/${n}.atlas`).then((r) => r.text())])
-    const pages = {}
-    for (const p of new TextureAtlas(atlas).pages) pages[p.name] = await image(`spine/${n}/${p.name}`)
-    out[n] = { json, atlas, pages }
-  }))
+  await Promise.all(Object.keys(RIGS).map(async (n) => (out[n] = await loadSpine(n))))
   return out
 }
 
@@ -58,10 +60,12 @@ export function rigInTile(rig, w, mx, my) {
 
 const renderer = new SkeletonRendererCore()
 /** the rig in animation name at time s (looped, or held at its end), drawn by m (skeleton units → the stage's) */
-export function drawRig(st, rig, name, time, loop, m, alpha = 1, bright = 1) {
+export function drawRig(st, rig, name, time, loop, m, alpha = 1, bright = 1, skip = null) {
   const { skeleton: sk } = rig, anim = rig.anims[name]
   sk.setupPose()
   if (anim) anim.apply(sk, time, time, loop, null, 1, MixFrom.setup, false, false, false)
+  // slots not wanted here (a scene's own sky, say): emptied for this drawing
+  if (skip) for (const s of sk.slots) if (skip.has(s.data.name)) (s.pose.setAttachment(null), s.appliedPose.setAttachment(null))
   sk.updateWorldTransform(Physics.none)
   for (let c = renderer.render(sk); c; c = c.next)
     st.tris(c.texture.drawable, c.positions, c.uvs, c.colors, c.indices, c.numVertices, c.numIndices, m, alpha, bright, c.blendMode === BlendMode.Additive ? 1 : 0)

@@ -11,9 +11,9 @@ import { sfx, tension, calm, reels } from './sr/sound.js'
 import { fit } from './fit.js'
 
 import { loadRiderGold, riderGlyphs, RIDER_CAP, LETTERS, MISS } from './rider-type.js'
-import { loadRigs, makeRigs, rigInTile, drawRig } from './spine.js'
+import { loadRigs, loadSpine, makeRigs, rigInTile, drawRig } from './spine.js'
 
-export const loadScene = () => Promise.all([loadArt(), loadRiderGold(), loadRigs()]).then(([art, , rigs]) => ({ ...art, rigs }))
+export const loadScene = () => Promise.all([loadArt(), loadRiderGold(), loadRigs(), loadSpine('desert')]).then(([art, , rigs, desert]) => ({ ...art, rigs, desert }))
 /** GAMEBOARD 2:2601: the 6 × 4 cells, design px */
 export const BOARD = [536, 244, 877, 531]
 // on a wide screen the board's drawn bigger than Figma's (its frame, its reels, its shadow; about its middle), a little left of the middle,
@@ -67,10 +67,18 @@ const STAR = { idle: [1583, 470], tense: [1578, 524], cheer: [1528, 373] }
 const WAIST = [1669.5, 548], NECK = [1684.5, 313]
 const SWAP = 0.14 // how long a pose takes to fade into the next (s)
 const RELEASE = 0.35 // how long a win takes to ease back as it ends (s)
+// how long a win's connection is up (s): as it plays, in turbo, and the least it's ever up, however it's hurried (a press, turbo)
+const WIN_LEN = 2.6, WIN_TURBO = 1.6, WIN_LEAST = 1.3
 // the bike (BIKE section px): its middle, the steering head, the rear wheel; and its size on the board
-const BIKE = { mid: [1004, 720], head: [1000, 590], rear: [1006, 1180], pipe: [1112, 1060], s: 0.31 }
+const BIKE = { mid: [1004, 720], head: [1000, 590], rear: [1006, 1180], pipe: [1112, 1060], front: [1000, 262], s: 0.31 } // (front: the front tyre's contact)
 // its gears: how long each takes to rev out (s), the revs it drops to at the shift (of the top)
 const GEARS = [0.24, 0.3, 0.36, 0.42, 0.48], SHIFT_DROP = 0.5
+// a multiplier the bike drops: tossed up off it, it comes down on its cell this long after (s), and is stamped on (gomblin's corners: in big, under,
+// over, settled: its scale at each moment, s after it lands)
+const TOSS = 0.42, STAMP = [[0, 2.3], [0.1, 0.78], [0.19, 1.16], [0.3, 0.97], [0.4, 1]]
+const tierOf = (m) => (m >= 10 ? 2 : m >= 5 ? 1 : 0)
+// the tread: how long each bit of it stays, then how long it takes to cool away (s); the brown it multiplies what it crosses by
+const TREAD = [0.55, 0.9], RUBBER = [0.38, 0.2, 0.13]
 const ROUTES = ['row', 'corner', 'snake', 'ramp', 'burnout'] // (sound.js has a lick for each)
 
 export class Scene {
@@ -87,12 +95,13 @@ export class Scene {
     T.boardbg = this.st.texture(c, 527, 235, 904, 547)
     this.glyphs = riderGlyphs(this.st)
     this.outlined = riderGlyphs(this.st, { width: 14, color: '#2a0d04' }) // (the win's amount: a dark outline round the gold)
+    this.multi = riderGlyphs(this.st, { width: 6, color: '#2a0d04', shadow: [0, 9, 10, 'rgba(20, 4, 0, 0.6)'] }) // (the multipliers on the board: a fine outline, a soft drop shadow)
     this.letters = riderGlyphs(this.st, { width: 12, color: '#2a0d04' }, LETTERS) // (SUNSET's, in the win screen's font, outlined too)
     Object.assign(this.letters, riderGlyphs(this.st, { width: 12, color: '#2a0d04' }, MISS))
     // the designer's Spine rigs (spine.js), and each one's place in a cell's tile px
     this.rigs = makeRigs(this.st, data.rigs)
     this.rigM = Object.fromEntries(Object.entries(this.rigs).map(([n, r]) => [n, rigInTile(r, TILE[0], MID[0], MID[1])]))
-    this.back = new Backdrop(this.st, T)
+    this.back = new Backdrop(this.st, T, makeRigs(this.st, { desert: data.desert }).desert) // (sunsetrider's Spine desert: its clouds)
     this.st.pack()
     for (const k of ["white", "boardbg"]) Object.assign(T[k], { u: T[k].u + T[k].du / 2, v: T[k].v + T[k].dv / 2, du: 0, dv: 0 }) // (solid to their edges: not blended with the sheet round them)
     this.back.ready()
@@ -117,6 +126,8 @@ export class Scene {
     this.focusX = 975
     this.phase = 'idle'
     this.wilds = new Map() // 'c,r' → { mult, at }
+    this.flying = [] // the multipliers the bike's tossed, on their way down to their cells: { k, mult, x, y, from, at, n }
+    this.rode = new Map() // 'c,r' → when the bike went over it (the symbol's pressed down and springs back)
     this.treads = [] // ridden paths: { pts, born }
     this.win = null // { cells: Set, at, label, until }
     this.dimFor = null
@@ -250,7 +261,7 @@ export class Scene {
         const fs = R.fin.some((s) => s === SYM.FS)
         const pan = (R.r - 2.5) * 0.12
         if (R.ant) calm()
-        sfx('reel_stop', { step: R.r, what: !!R.ant, pan, volume: 0.8 }) // (a step up each, as they come down)
+        sfx('reel_stop', { step: R.r, what: !!R.ant, pan, volume: 0.95 }) // (a step up each, as they come down)
         if (fs) sfx('scatter', { step: this.reels.filter((q) => q.land >= 0 && q.fin.includes(SYM.FS)).length, pan })
         if (R.ant) this.quake += 6 // (a plain stop only dips the board)
         this.rush += 150 + 60 * R.r + (R.ant ? 300 : 0)
@@ -294,7 +305,7 @@ export class Scene {
     if (!e.wins?.length) return
     const cells = new Set()
     for (const w of e.wins) for (const [c, r] of w.cells) cells.add(`${c},${r}`)
-    const len = this.turbo ? 1 : 1.9
+    const len = this.turbo ? WIN_TURBO : WIN_LEN
     this.win = { cells, at: this.t, label }
     // heard as what pays most, over a chord that's higher the more the spin pays
     const best = e.wins.reduce((a, w) => (w.amount > a.amount ? w : a))
@@ -306,7 +317,9 @@ export class Scene {
       this.burst(cx(c), cy(r), 'gold', 6, 0.7)
     }
     await this.after(len - RELEASE)
-    await this.letGo(this.win)
+    const w = this.win, shown = this.t - w.at // (a press hurries the rest, but the connection's still seen whole)
+    if (shown < WIN_LEAST) await this.after((WIN_LEAST - shown) * this.fast)
+    await this.letGo(w)
     if (big) this.react('idle')
   }
   /** the win let go of: its symbols ease back to their size and light, the rest light up again, its amount fades, over RELEASE s (a third
@@ -337,12 +350,15 @@ export class Scene {
     const path = route(e.route)
     const drops = e.drops.map((d) => ({ ...d, s: nearest(path, cx(d.cell[0]), cy(d.cell[1])), done: false }))
     const picks = e.pickups.map((p) => ({ ...p, s: nearest(path, cx(p.cell[0]), cy(p.cell[1])), done: false }))
+    this.dropN = 0
     this.ride = { path, s: 0, at: this.t, drops, picks, boost: 1, air: false, drift: 0, slide: 0, slideV: 0, steer: 0, gear: 0, rpm: 0.35, lurch: 0, pop: -9, wilds: 0, tread: { pts: [], born: this.t } }
     this.treads.push(this.ride.tread)
     this.engine = sfx('engine', { loop: true, volume: 0.55 })
     sfx('rev', { volume: 0.7 })
     sfx('route', { step: ROUTES.indexOf(e.route.kind) })
     await new Promise((ok) => (this.ride.done = ok))
+    const left = Math.max(0, ...this.flying.map((f) => f.at - this.t)) // (the last ones tossed land before the wins are counted)
+    if (left) await this.after((left + 0.2) * this.fast)
   }
   rideTick(dt) {
     const R = this.ride
@@ -376,37 +392,40 @@ export class Scene {
     // the burnout's squeal, as long as it goes round (cut where it ends)
     if (p.burn && !R.burning) ((R.burning = true), (R.squeal = sfx('burnout', { what: burnLength(path) / Math.max(200, v) })))
     if (!p.burn && R.squeal) (R.squeal.stop(0.2), (R.squeal = null))
-    // the rear swings out in the bends: a drift, with its smoke and its sound
-    // on a spring, so it swings past and snaps back (a fishtail) as a real slide does; the bars counter-steer against it
-    const slide = clamp(p.k * 3600, -64, 64) + (p.burn ? 44 * Math.sign(p.k || 1) : 0)
-    for (let i = 0; i < 3; i++) ((R.slideV += (320 * (slide - R.slide) - 15 * R.slideV) * (dt / 3)), (R.slide += R.slideV * (dt / 3)))
-    R.steer += (clamp(-p.k * 2600 - R.slide * 0.75, -44, 44) - R.steer) * Math.min(1, dt * 20)
-    if (Math.abs(R.slide) > 12 && !R.drifting) ((R.drifting = true), (R.skid = sfx('drift', { volume: 0.7 })))
-    if (Math.abs(R.slide) < 6 && R.drifting) ((R.drifting = false), R.skid.stop(0.12))
+    // the rear swings out in the bends: a drift, with its smoke and its sound. The bend's felt a moment late (kS: it builds into it and lets
+    // go after it, not at the route's joins); the slide follows on a soft spring, one easy swing past and back as a real one settles; the
+    // front stays on the line (bikeAt) and the bars point where it's going: opposite lock
+    R.kS = (R.kS ?? 0) + (p.k - (R.kS ?? 0)) * Math.min(1, dt * 12)
+    const slide = clamp(R.kS * 4200, -32, 32) + (p.burn ? 30 * Math.sign(p.k || R.kS || 1) : 0)
+    for (let i = 0; i < 3; i++) ((R.slideV += (110 * (slide - R.slide) - 12 * R.slideV) * (dt / 3)), (R.slide += R.slideV * (dt / 3)))
+    R.steer += (clamp(-0.9 * R.slide + 1500 * R.kS, -40, 40) - R.steer) * Math.min(1, dt * 14)
+    if (Math.abs(R.slide) > 9 && !R.drifting) ((R.drifting = true), (R.skid = sfx('drift', { volume: 0.7 })))
+    if (Math.abs(R.slide) < 5 && R.drifting) ((R.drifting = false), R.skid.stop(0.12))
     // the tread: where the rear wheel's been (not in the air)
     if (!p.air) {
       const rw = this.wheel(p, R)
       const last = R.tread.pts.at(-1)
-      if (!last || Math.hypot(rw[0] - last[0], rw[1] - last[1]) > 6) R.tread.pts.push([rw[0], rw[1], last?.gap ? 1 : 0])
-      if (Math.abs(R.slide) > 10 || p.burn) for (let i = 0; i < 3; i++) this.emit({ tex: 'smoke', x: rw[0], y: rw[1], vx: (Math.random() - 0.5) * 90, vy: -30 - Math.random() * 50, life: 0.9, s0: 34, s1: 120, a: 0.26, rot: Math.random() * TAU, vr: 1, bright: 0.86 })
+      if (!last || Math.hypot(rw[0] - last[0], rw[1] - last[1]) > 6) R.tread.pts.push([rw[0], rw[1], last?.gap ? 1 : 0, this.t])
+      if (Math.abs(R.slide) > 8 || p.burn) for (let i = 0; i < 3; i++) this.emit({ tex: 'smoke', x: rw[0], y: rw[1], vx: (Math.random() - 0.5) * 90, vy: -30 - Math.random() * 50, life: 0.9, s0: 34, s1: 120, a: 0.26, rot: Math.random() * TAU, vr: 1, bright: 0.86 })
       // dirt thrown up off the rear wheel, back along the way it came (more when it slides, or has just shifted)
-      const back = p.a + Math.PI + (R.slide * Math.PI) / 180 * 0.9, kick = 1 + Math.abs(R.slide) / 20 + R.lurch
+      const back = p.a + Math.PI + (R.slide * Math.PI) / 180 * 0.9, kick = 1 + Math.abs(R.slide) / 15 + R.lurch
       for (let i = 0; i < 1 + (kick > 1.6); i++) {
         const sp = (90 + Math.random() * 140) * kick, o = (Math.random() - 0.5) * 0.7
         this.emit({ tex: 'mote', x: rw[0], y: rw[1], vx: Math.cos(back + o) * sp, vy: Math.sin(back + o) * sp, life: 0.45 + Math.random() * 0.3, s0: 8, s1: 24, a: 0.45, drag: 3.5 })
       }
     } else if (R.tread.pts.length) R.tread.pts.at(-1).gap = true
     // the drops: as it passes, a wild lands there (heard once a frame, however many land in it: a step up each time this ride)
-    let dropped = 0
+    // the drops: as it passes, it tosses the multiplier up off the bike, spinning, and it comes down on its cell a moment later (stamp())
     for (const d of R.drops) if (!d.done && R.s >= d.s) {
       d.done = true
-      const k = `${d.cell[0]},${d.cell[1]}`
-      this.wilds.set(k, { mult: Math.max(this.wilds.get(k)?.mult || 0, d.mult), at: this.t })
-      dropped = Math.max(dropped, d.mult)
-      this.burst(cx(d.cell[0]), cy(d.cell[1]), 'gold', 16, 1)
-      this.kick(2.5)
+      const k = `${d.cell[0]},${d.cell[1]}`, mult = Math.max(this.wilds.get(k)?.mult || 0, d.mult), at = this.t + TOSS / this.fast
+      this.flying.push({ k, mult, x: cx(d.cell[0]), y: cy(d.cell[1]), from: [p.x, p.y - 30], t0: this.t, at, n: this.dropN++, spin: Math.sign(Math.cos(p.a)) || 1 })
+      this.wilds.set(k, { mult, at })
+      for (let i = 0; i < 8; i++) this.emit({ tex: 'glow_gold', x: p.x, y: p.y - 20, vx: (Math.random() - 0.5) * 260, vy: -160 - Math.random() * 260, g: 700, life: 0.45, s0: 20, s1: 3, a: 1, add: 1 })
+      sfx('rev', { volume: 0.25 })
     }
-    if (dropped) sfx('wild_drop', { step: R.wilds++, what: dropped, pan: (p.x - 975) / 1500 })
+    // the symbols it goes over: pressed under its wheels
+    if (!p.air) { const c = Math.floor((p.x - BOARD[0]) / CW), r = Math.floor((p.y - BOARD[1]) / CH), k = `${c},${r}`; if (c >= 0 && c < REELS && r >= 0 && r < ROWS && !(this.t - (this.rode.get(k) ?? -9) < 0.9)) this.rode.set(k, this.t) }
     for (const q of R.picks) if (!q.done && R.s >= q.s) {
       q.done = true
       sfx(q.type, { step: { nitro: q.level, letter: q.count, upgrade: q.tier }[q.type] ?? 0, pan: (p.x - 975) / 1500 }) // (nitro, fuel, letter, upgrade)
@@ -426,20 +445,21 @@ export class Scene {
       this.engine?.stop(0.15)
       this.engine = null
       for (const d of R.drops) if (!d.done) this.wilds.set(`${d.cell[0]},${d.cell[1]}`, { mult: d.mult, at: this.t })
+      this.rode.clear()
       this.ride = null
       R.done()
     }
   }
+  /** the bike's place at p (BIKE px → design px), scale k: turned to where it's going and by its slide, about its front tyre, which stays on
+      the line (so the slide swings its rear out, not the whole of it sideways) */
+  bikeAt(p, R, k = BIKE.s) {
+    const th = p.a + Math.PI / 2 + R.slide / DEG, c = Math.cos(th), n = Math.sin(th), d = (BIKE.mid[1] - BIKE.front[1]) * BIKE.s
+    return mul(tr(p.x + Math.cos(p.a) * d, p.y + Math.sin(p.a) * d), mul([c * k, n * k, -n * k, c * k, 0, 0], tr(-BIKE.front[0], -BIKE.front[1])))
+  }
   /** its exhaust's end (design px) */
-  pipe(p, R) {
-    const a = p.a + Math.PI / 2 + (R.slide * Math.PI) / 180 * 0.6, x = (BIKE.pipe[0] - BIKE.mid[0]) * BIKE.s, y = (BIKE.pipe[1] - BIKE.mid[1]) * BIKE.s
-    return [p.x + Math.cos(a) * x - Math.sin(a) * y, p.y + Math.sin(a) * x + Math.cos(a) * y]
-  }
+  pipe(p, R) { return ap(this.bikeAt(p, R), ...BIKE.pipe) }
   /** where the bike's rear wheel touches (design px) */
-  wheel(p, R) {
-    const a = p.a + (R.slide * Math.PI) / 180 * 0.6, d = (BIKE.rear[1] - BIKE.mid[1]) * BIKE.s
-    return [p.x - Math.cos(a) * d, p.y - Math.sin(a) * d]
-  }
+  wheel(p, R) { return ap(this.bikeAt(p, R), ...BIKE.rear) }
 
   // ---- particles ----
   emit(o) { if (this.ps.length < 900) this.ps.push({ age: 0, rot: 0, vr: 0, g: 0, drag: 1.2, add: 0, bright: 1, ...o }) }
@@ -502,6 +522,7 @@ export class Scene {
     this.waits = this.waits.filter((q) => q.t > t)
     this.reelsTick(dt)
     this.rideTick(dt)
+    this.stamp()
     const { st, T, gl } = this
     if (!this.snap) this.snapshots()
     this.camera(dt)
@@ -563,6 +584,7 @@ export class Scene {
     this.drawBike(t, G) // (inside the board too: nothing of it shows past the frame)
     st.clip(null)
     st.draw(T['main/frame'], G)
+    this.drawFlying(t, G) // (over the frame: they go up out of the board)
     this.particles(dt, G)
     this.drawLabel(t, G)
     // the rider on his rock
@@ -639,6 +661,13 @@ export class Scene {
     if (l >= 0 && l < 1.2) {
       const e = Math.exp(-5.2 * l), w = e * Math.cos(19 * l), side = c % 2 ? 1 : -1
       M = mul(M, about(FOOT[0], FOOT[1], 3.4 * side * e * Math.sin(15 * l), 1 + 0.17 * w, 0, 21 * e * Math.sin(17 * l), 1 - 0.21 * w))
+    }
+    // the bike's gone over it (or a multiplier's slammed down next to it): pressed flat, then it springs back up past itself and wobbles
+    const rd = o.ride ?? -1
+    if (rd >= 0) {
+      const e = Math.exp(-6 * rd), w = e * Math.cos(16 * rd + 0.4)
+      M = mul(M, about(FOOT[0], FOOT[1], 5 * (c % 2 ? 1 : -1) * e * Math.sin(13 * rd), 1 + 0.2 * w, 0, -14 * e * Math.max(0, Math.sin(11 * rd)), 1 - 0.24 * w))
+      st.draw(T.glow_orange, mul(M, [200, 0, 0, 170, MID[0], MID[1]]), 0.55 * e, 1, 1)
     }
     // the win: it swells up like a blob (past its size and back, wobbling as jelly does: wide, then tall, then settling), lit up, a soft
     // glow behind (no rays); it shrinks back as the win ends. The rest dim away (o.dim: 0…1)
@@ -787,6 +816,8 @@ export class Scene {
             o.held = this.held(win, t)
           } else o.dim = this.dimOf(t)
         } else if (still) o.idle = (t - R.r * 0.11 - row * 0.06) % LOOP
+        const rode = !spinning && this.rode.get(key)
+        if (rode != null && t - rode < 0.9 && t >= rode) o.ride = t - rode
         o.epic = this.epic === key && s === SYM.FS
         if (o.win != null) late.push([R.r, y, s, o])
         else this.cell(t, G, R.r, y, s, o)
@@ -800,9 +831,14 @@ export class Scene {
     return ss(0, 0.2, a) * this.held(w, t)
   }
 
-  /** the bike's tread, where it went over the board (the Figma drift strip as a ribbon) */
+  /** the bike's tread, where it went over the board (the Figma drift strip as a ribbon): multiplied in, a burnt-rubber brown, so it's
+      pressed into what it crosses (its colours under it, darkened) rather than laid on it; it cools away a moment behind the bike */
   drawTreads(t, G) {
     const { st, T } = this, D = T['main/drift'], W = 62, LEN = (D.h / D.w) * W
+    const life = (q) => 1 - ss(TREAD[0], TREAD[0] + TREAD[1], t - (q[3] ?? -9)) // (each point laid when it was: [x, y, gap, at])
+    this.treads = this.treads.filter((tr) => tr === this.ride?.tread || (tr.pts.length && life(tr.pts.at(-1)) > 0))
+    if (!this.treads.length) return
+    st.multiply(RUBBER)
     for (const tr of this.treads) {
       const P = tr.pts
       if (P.length < 2) continue
@@ -820,18 +856,19 @@ export class Scene {
             p.x = seg[q][0] + nx * side * W
             p.y = seg[q][1] + ny * side * W
             p.v = Math.min(1, cum[q] / LEN) // (past it is the next picture on the sheet)
-            p.a = 0.8
-          }, G, 0.8)
+            p.a = life(seg[q])
+          }, G, 0.85)
         }
         i = Math.max(j, i + 1)
       }
     }
+    st.multiply(null)
   }
 
   /** a wild's multiplier ("2x") with its glow, at (X, Y) of the board by G (one going away with its reel) */
   wildAt(G, X, Y, mult, alpha = 1) {
     this.st.draw(this.T.glow_orange, mul(G, [150, 0, 0, 120, X, Y]), 0.3 * alpha, 1, 1)
-    this.text(`${mult}x`, X, Y + 27, 64, G, alpha, CW - 12)
+    this.text(`${mult}x`, X, Y + 27, 64, G, alpha, CW - 12, this.multi)
   }
 
   /** the wild multipliers: gold digits ("2x") where the bike dropped them, popping in, bobbing, glinting */
@@ -839,19 +876,52 @@ export class Scene {
     const { st, T } = this
     for (const [k, w] of this.wilds) {
       const [c, r] = k.split(',').map(Number), a = t - w.at
+      if (a < 0) continue // (still on its way down: drawFlying)
       // in the win it swells as the symbols do (a blob, wobbling); out of it, it dims with the rest
       const inWin = this.win?.cells.has(k), wa = inWin ? t - this.win.at : -1
       const out = wa >= 0 ? this.held(this.win, t) : 0, j = wa >= 0 ? 0.1 * Math.exp(-3.4 * wa) * Math.sin(17 * wa) * out : 0
-      const pop = backOut(a / 0.35, 2.4) * (1 + (wa >= 0 ? (0.2 * backOut(wa / 0.32, 2.6) + 0.015 * Math.sin(wa * 6)) * out : 0))
+      const big = 1 + 0.12 * tierOf(w.mult), pop = keys(a, STAMP) * (1 + (wa >= 0 ? (0.2 * backOut(wa / 0.32, 2.6) + 0.015 * Math.sin(wa * 6)) * out : 0))
       const fade = this.win && !inWin ? lerp(1, 0.3, this.dimOf(t)) : 1
       const bob = 2.5 * Math.sin(t * 2.4 + c * 1.3 + r)
       const X = cx(c), Y = cy(r) + bob
-      st.draw(T.glow_orange, mul(G, [150, 0, 0, 120, X, Y]), (0.35 + 0.25 * out) * (0.8 + 0.2 * Math.sin(t * 3 + c)) * clamp(a / 0.2) * fade, 1, 1)
-      if (a < 0.6) st.draw(T.glow_white, mul(G, [200, 0, 0, 200, X, Y]), 1 - a / 0.6, 1, 1)
-      const J = mul(G, about(X, Y, 0, 1 + j, 0, 0, 1 - j))
-      this.text(`${w.mult}x`, X, Y + 27 * pop, 64 * pop, J, clamp(a / 0.08) * fade, (CW - 12) * pop)
+      st.draw(T.glow_orange, mul(G, [150 * big, 0, 0, 120 * big, X, Y]), (0.35 + 0.25 * out + 0.4 * Math.exp(-3 * a)) * (0.8 + 0.2 * Math.sin(t * 3 + c)) * fade, 1, 1)
+      if (a < 0.5) st.draw(T.glow_white, mul(G, [260 * big, 0, 0, 260 * big, X, Y]), (1 - a / 0.5) ** 2, 1, 1)
+      // it lands with a twist, rung out
+      const twist = 14 * Math.exp(-7 * a) * Math.sin(19 * a + 0.6)
+      const J = mul(G, about(X, Y, twist, big * (1 + j), 0, 0, big * (1 - j)))
+      this.text(`${w.mult}x`, X, Y + 27 * pop, 64 * pop, J, clamp(a / 0.08) * fade, (CW - 12) * pop, this.multi)
       const g = (t + c * 0.7 + r * 0.4) % 3.1, f = Math.exp(-(((g - 0.3) / 0.1) ** 2))
       if (f > 0.02) st.draw(T.star, mul(G, about(0, 0, g * 90, 34 * f, X - 22, Y - 22)), f * fade, 1, 1)
+    }
+  }
+
+  /** the tossed multipliers that have come down: each stamped onto its cell (a flash, a shock ring, sparks, dust, the cells round it knocked) */
+  stamp() {
+    for (const f of this.flying) if (!f.hit && this.t >= f.at) {
+      f.hit = true
+      const tier = tierOf(f.mult), k = 1 + 0.25 * tier, [c, r] = f.k.split(',').map(Number)
+      this.burst(f.x, f.y, 'gold', 16 + 10 * tier, 1.1 * k)
+      this.emit({ tex: 'ring', x: f.x, y: f.y, vx: 0, vy: 0, life: 0.6, s0: 60, s1: 330 * k, a: 0.55, add: 1, drag: 0 })
+      this.burst(f.x, f.y + CH * 0.32, 'mote', 10, 1, 'dust')
+      if (tier) for (let i = 0; i < 10 * tier; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6, v = 380 + Math.random() * 420; this.emit({ tex: 'ember', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 900, life: 0.7, s0: 22, s1: 4, a: 1, add: 1, drag: 1 }) }
+      for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!this.wilds.has(`${c + u},${r + v}`)) this.rode.set(`${c + u},${r + v}`, this.t + 0.03)
+      this.kick(3 + 2.5 * tier, 0.006 * tier)
+      sfx('wild_drop', { step: f.n, what: f.mult, pan: (f.x - 975) / 1500 })
+    }
+    this.flying = this.flying.filter((f) => !f.hit)
+  }
+  /** the multipliers on their way down: up off the bike in an arc, spinning, nearer (bigger) at the top, a gold trail behind, a shadow on their cell */
+  drawFlying(t, G) {
+    const { st, T } = this
+    for (const f of this.flying) {
+      const u = clamp((t - f.t0) / (f.at - f.t0)), H = 210 + 30 * tierOf(f.mult)
+      const at = (u) => [lerp(f.from[0], f.x, ss(0, 1, u)), lerp(f.from[1], f.y, u) - H * 4 * u * (1 - u)]
+      const [x, y] = at(u), z = 4 * u * (1 - u), k = (0.45 + 0.55 * ss(0, 0.25, u)) * (1 + 0.35 * z) * (1 + 0.12 * tierOf(f.mult))
+      st.draw(T.glow_white, mul(G, [110 * (0.4 + 0.6 * u), 0, 0, 60 * (0.4 + 0.6 * u), f.x, f.y + 30]), 0.45 * u, 0) // (its shadow, closing in)
+      for (let j = 7; j > 0; j--) if (u > 0.035 * j) { const [qx, qy] = at(u - 0.035 * j); st.draw(T.glow_gold, mul(G, [90 * (1 - j / 9), 0, 0, 90 * (1 - j / 9), qx, qy]), 0.6 * (1 - j / 8), 1, 1) }
+      st.draw(T.glow_orange, mul(G, [170 * k, 0, 0, 150 * k, x, y]), 0.6, 1, 1)
+      const J = mul(G, about(x, y, f.spin * 360 * (1 - easeOut(u)), k))
+      this.text(`${f.mult}x`, x, y + 27, 64, J, ss(0, 0.06, u), CW - 12, this.multi)
     }
   }
 
@@ -862,14 +932,35 @@ export class Scene {
     const { st, T } = this
     const p = sample(R.path, R.s)
     const up = p.air ? Math.sin(Math.PI * p.airK) : 0, s = BIKE.s * (1 + 0.32 * up)
-    const head = p.a + Math.PI / 2 + (R.slide * Math.PI) / 180 * 0.6
+    const head = p.a + Math.PI / 2 + R.slide / DEG
     // alive under him: the motor's buzz (harder at high revs), the forks bobbing, a squat back and stretch on as it shifts, a lean into the slide
-    const buzz = (0.5 + R.rpm) * 0.9, bob = Math.sin(t * 17) * 0.012 + Math.sin(t * 29.7) * 0.006, lean = clamp(R.slide / 48, -1, 1)
-    const sx = s * (1 - 0.1 * Math.abs(lean)) * (1 + bob), sy = s * (1 + 0.07 * R.lurch - bob)
+    const buzz = (0.5 + R.rpm) * 0.9, bob = Math.sin(t * 17) * 0.012 + Math.sin(t * 29.7) * 0.006, lean = clamp(R.slide / 30, -1, 1)
+    const sx = (1 - 0.06 * Math.abs(lean)) * (1 + bob), sy = 1 + 0.07 * R.lurch - bob // (squash and stretch, about its middle)
     const jx = buzz * Math.sin(t * 93), jy = buzz * Math.sin(t * 121 + 1)
-    const body = mul(G, mul(tr(p.x + jx + 5 * lean * Math.cos(head), p.y - 26 * up + jy + 5 * lean * Math.sin(head)), mul([Math.cos(head) * sx, Math.sin(head) * sx, -Math.sin(head) * sy, Math.cos(head) * sy, 0, 0], tr(-BIKE.mid[0], -BIKE.mid[1]))))
+    const squish = about(BIKE.mid[0], BIKE.mid[1], 0, sx, 0, 0, sy)
+    const body = mul(G, mul(tr(jx, jy - 26 * up), mul(this.bikeAt(p, R, s), squish))), mid = ap(this.bikeAt(p, R), ...BIKE.mid)
+    // going fast: lines of air streaming past behind it (new ones each frame: a blur), more when it's just shifted or boosted
+    const dx = Math.cos(p.a), dy = Math.sin(p.a), rush = clamp(0.35 + 0.9 * R.lurch + 1.6 * (R.boost - 1) + 0.15 * R.gear, 0, 1.2)
+    for (let i = 0; i < 6; i++) {
+      const f = Math.floor(t * 30) * 6 + i, off = (hash(f, 1) - 0.5) * 110, back = 50 + 120 * hash(f, 2), len = 90 + 170 * hash(f, 3), w = 5 + 6 * hash(f, 4)
+      const ax = p.x - dx * (back + len) - dy * off, ay = p.y - dy * (back + len) + dx * off
+      st.draw(T.streak, mul(G, [dx * len, dy * len, -dy * w, dx * w, ax, ay]), 0.4 * rush, 1, 1)
+    }
+    // the tread just behind it, hot: white where the wheel is, cooling to orange, to nothing
+    const P = R.tread.pts
+    for (let i = 1; i <= Math.min(14, P.length); i++) {
+      const q = P[P.length - i], e = (1 - i / 15) ** 1.5
+      if (q.gap) break
+      st.draw(T.glow_orange, mul(G, [46 * e + 10, 0, 0, 46 * e + 10, q[0], q[1]]), 0.5 * e * (0.6 + 0.4 * rush), 1, 1)
+    }
+    // afterimages: where it was a moment ago, glowing, fading
+    for (let i = 3; i >= 1; i--) {
+      const q = sample(R.path, Math.max(0, R.s - i * 34))
+      const m = mul(G, mul(tr(0, -26 * up), mul(this.bikeAt(q, R, s), squish)))
+      st.draw(T['bike/body'], m, 0.16 * (1 - i / 4) * rush, 1.3, 1)
+    }
     // the shadow on the board, further off the higher it is
-    st.draw(T.glow_white, mul(G, mul(tr(p.x + 8 + 28 * up, p.y + 13 + 38 * up), [Math.cos(head) * 84, Math.sin(head) * 84, -Math.sin(head) * 215, Math.cos(head) * 215, 0, 0])), 0.55 * (1 - 0.5 * up), 0)
+    st.draw(T.glow_white, mul(G, mul(tr(mid[0] + 8 + 28 * up, mid[1] + 13 + 38 * up), [Math.cos(head) * 84, Math.sin(head) * 84, -Math.sin(head) * 215, Math.cos(head) * 215, 0, 0])), 0.55 * (1 - 0.5 * up), 0)
     st.draw(T['bike/body'], body)
     st.draw(T['bike/front'], mul(body, about(BIKE.head[0], BIKE.head[1], R.steer))) // (its bars over the tank)
     // its headlight

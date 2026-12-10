@@ -23,7 +23,7 @@ export function riderGlyphs(stage, stroke = null, { font: FONT = `${EM}px RiderG
   const glyphs = {}
   for (const ch of chars) {
     const advance = meter.measureText(ch).width
-    const pad = 8 + Math.ceil(stroke?.width ?? 0), baseline = Math.ceil(EM * 0.85) + pad - 8
+    const sh = stroke?.shadow, pad = 8 + Math.ceil(stroke?.width ?? 0) + (sh ? Math.ceil(Math.max(Math.abs(sh[0]), Math.abs(sh[1])) + sh[2] * 2) : 0), baseline = Math.ceil(EM * 0.85) + pad - 8
     const sheet = canvas(advance + pad * 2, baseline + EM * 0.3 + pad - 8)
     const g = sheet.getContext('2d')
     g.font = FONT
@@ -36,6 +36,16 @@ export function riderGlyphs(stage, stroke = null, { font: FONT = `${EM}px RiderG
       s.fillStyle = stroke.color
       s.fillRect(0, 0, shape.width, shape.height)
       const r = stroke.width, n = Math.max(16, Math.ceil(r * 2))
+      // a drop shadow ([dx, dy, blur, colour]): the outlined shape, blurred, set off under it all
+      if (sh) {
+        const ring = canvas(sheet.width, sheet.height), q = ring.getContext('2d')
+        for (let i = 0; i < n; i++) q.drawImage(shape, r * Math.cos((i / n) * 2 * Math.PI), r * Math.sin((i / n) * 2 * Math.PI))
+        q.drawImage(shape, 0, 0)
+        g.save()
+        g.shadowColor = sh[3]; g.shadowBlur = sh[2]; g.shadowOffsetX = sh[0] + sheet.width * 2; g.shadowOffsetY = sh[1]
+        g.drawImage(ring, -sheet.width * 2, 0) // (the shape off the sheet, only its shadow on it)
+        g.restore()
+      }
       for (let i = 0; i < n; i++) g.drawImage(shape, r * Math.cos((i / n) * 2 * Math.PI), r * Math.sin((i / n) * 2 * Math.PI))
       g.drawImage(shape, 0, 0) // (the middle filled too, under the glyph's own see-through bits)
     }

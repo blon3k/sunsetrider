@@ -9,6 +9,7 @@
 // leaves trembling and catching the light. A gust tears leaves off and tumbles them along, throws swooshes of air across
 // the sky, hurries the clouds and the dust; a big one now and then sends a tumbleweed bouncing over the floor.
 import { TAU, ss, clamp, wind, hash, mul, about, tr, sc } from './anim.js'
+import { drawRig } from './spine.js'
 
 /** a drawable showing only (x, y, w, h) of another (its box in design px), so a band of it can be drawn on its own */
 export const sub = (t, x, y, w, h) => ({ ...t, x, y, w, h, u: t.u + (t.du * (x - t.x)) / t.w, v: t.v + (t.dv * (y - t.y)) / t.h, du: (t.du * w) / t.w, dv: (t.dv * h) / t.h })
@@ -44,11 +45,18 @@ const breeze = (t, x) => 0.5 * (wind(t - x / 900) - 0.65) + 0.12 * Math.sin(t * 
 // floor (drawn with the land); tufts on the rocks in front. The small ones quicker
 const BUSHES = ['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'b10', 'b11', 'b12', 'b13', 'b14', 'b15', 'b16']
 const TUFTS = ['tuft_l1', 'tuft_l2', 'tuft_r1', 'tuft_r2']
+// the saguaros (tools/bg_front.py cuts them out of the land): stiff, so each rocks whole about the point it stands on (design px)
+const CACTI = { cactus_0: [191, 566], cactus_1: [418, 586], cactus_2: [1681, 587] }
+
+// sunsetrider's Spine desert: only its clouds (~28 layers drifting on perspective paths, a 16 s loop); its sky, sun and ground are its own
+// painting's, ours are bg/land's. Skeleton units: y up from the frame's foot
+const NOT_CLOUDS = new Set(['sky-clean', 'sun', 'sunHalo', 'sunLight', 'foreground']), SPINE = [1, 0, 0, -1, 0, 1080]
 
 export class Backdrop {
-  constructor(st, T) {
+  constructor(st, T, desert = null) {
     this.st = st
     this.T = T
+    this.desert = desert
     this.motes = Array.from({ length: 46 }, (_, i) => ({ i, x: hash(i, 1) * 2100 - 90, y: 430 + hash(i, 2) * 620, s: 3 + hash(i, 3) * 7, v: 14 + hash(i, 4) * 26, a: 0.12 + hash(i, 5) * 0.3, ph: hash(i, 6) * TAU }))
     this.leaves = [] // torn off, tumbling on the wind
     this.lt = null // the plants' springs: last stepped at
@@ -63,6 +71,11 @@ export class Backdrop {
       // quicker the smaller; the tall ones give more
       return { k, tex: t, x: t.x + t.w / 2, root: t.y + h, h, f: clamp(3.6 - h / 45, 1.5, 3.2), give: clamp(0.55 + h / 160, 0.6, 1.3), b: 0, v: 0, g: 0, ph: hash(i, 7) * TAU, tuft: k.startsWith('tuft') }
     })
+    // the cacti: slow and heavy (each its own pace), a lean in the breeze, a rock and a wobble back in a gust
+    for (const [k, foot] of Object.entries(CACTI)) {
+      const t = this.T[`bg/${k}`], i = this.plants.length
+      if (t) this.plants.push({ k, tex: t, x: foot[0], foot, h: t.h, f: 0.95 + 0.3 * hash(i, 3), give: 1, b: 0, v: 0, g: 0, ph: hash(i, 7) * TAU })
+    }
   }
   /** the plants' springs, on to t (1/120 s steps): pushed by the breeze and the gusts where each stands */
   step(t) {
@@ -81,6 +94,7 @@ export class Backdrop {
   }
   /** a plant, bent: from its root up, more the higher (an arc, so it doesn't stretch); its leaves trembling, flashing in a gust */
   plant(t, p, B) {
+    if (p.foot) return void this.st.draw(p.tex, mul(B, about(p.foot[0], p.foot[1], 1.3 * p.b + 0.25 * Math.sin(t * 0.7 + p.ph), 1, 0, 0, 1 - 0.006 * Math.abs(p.b))))
     const bend = p.b * p.h * 0.26, g = p.g, droop = (bend * bend) / (2 * p.h)
     const n = clamp(Math.round(p.tex.w / 9), 4, 12), k = clamp(Math.round(p.tex.h / 9), 4, 12)
     this.st.mesh(p.tex, n, k, (q) => {
@@ -97,9 +111,11 @@ export class Backdrop {
   back(t, B, { calm = 0 } = {}) {
     const { st, T } = this
     st.draw(T['bg/land'], B)
-    // clouds: each bank on its own slow drift (what's under them is the sky: bg_split keeps it whole)
-    // and they billow (a slow swell running along each), and the gusts hurry them on a little and stretch them out
-    CLOUDS.forEach(([amp, per, ph, rise], k) => {
+    // the clouds: sunsetrider's, drifting; then our land in front of the sky over them (tools/bg_front.py), so they pass behind the mesas
+    if (this.desert && T['bg/front']) {
+      drawRig(st, this.desert, 'idle', t, true, mul(B, SPINE), 1, 1, NOT_CLOUDS)
+      st.draw(T['bg/front'], B)
+    } else CLOUDS.forEach(([amp, per, ph, rise], k) => {
       const c = T[`bg/cloud_${k}`], mid = c.x + c.w / 2, push = gust(t - 0.5, mid) + 0.6 * gust(t - 1.2, mid)
       const dx = amp * Math.sin((TAU * t) / per + ph) + 6 * Math.sin((TAU * t) / (per * 0.43) + ph * 2) + 16 * push, dy = rise * Math.sin((TAU * t) / (per * 0.7) + ph)
       st.mesh(c, 10, 4, (p) => {

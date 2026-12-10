@@ -6,7 +6,7 @@ import { rgs, money, quantize, API, launch } from './sr/rgs.js'
 import { MODES, MAX_WIN, WORD } from './sr/math.js'
 import { mountStudioHUD, bonusSkip } from './sr/studio-hud.js'
 import { openBuy, openInfo, toast } from './sr/ui.js'
-import { sfx, music, duck, setVolume } from './sr/sound.js'
+import { sfx, music, duck, heartbeat, setVolume } from './sr/sound.js'
 
 /** the win screens: from how many × the bet each starts (Figma's SMALL / BIG / SUPER / EPIC / MAX WIN) */
 export const TIERS = [
@@ -178,7 +178,7 @@ export class Game {
           sc.mode = 'bonus'
           this.ui.mode?.('bonus')
           this.mountHud(true)
-          music('bonus')
+          music(e.tier ?? (e.epic ? 'hidden' : e.superStart ? 'super' : 'normal')) // (each tier its own: normal, super, hidden)
           this.freeLeft = e.spins ?? 0
           break
         case 'fsStart':
@@ -189,10 +189,12 @@ export class Game {
           break
         case 'godRide':
           sfx('god_mode')
-          await sc.landGod(e)
+          heartbeat(true) // (the music out, a heartbeat in: quickening as the reels come down, racing while the last is waited for)
+          try { await sc.landGod(e) } finally { heartbeat(false) }
           break
         case 'godMode':
           sfx('god_mode')
+          music('god')
           sc.win = { cells: new Set(), at: sc.t, label: WORD.join('') }
           await sc.after(1.55)
           await sc.letGo(sc.win) // (the word fades out: not cut off)

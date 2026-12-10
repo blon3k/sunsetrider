@@ -21,8 +21,8 @@
   <div class="cover"><img class="land" class:in={still} class:now bind:this={land} src="img/bg/land.webp" alt="" onload={() => (still = true)} /></div>
   <div class="design">
     <img class="logo" src="img/welcome/logo.webp" alt="Sunset Rider" />
-    <i class="bar"><b style:width="{Math.round(progress * 1000) / 10}%"></b></i>
   </div>
+  <i class="bar"><b style:width="{Math.round(progress * 1000) / 10}%"></b></i>
 </div>
 
 <style>
@@ -40,7 +40,8 @@
   @keyframes load-in { from { opacity: 0; scale: 0.9; filter: blur(12px) drop-shadow(0 12px 24px rgba(40, 0, 10, 0)); } }
   @keyframes breathe { to { scale: 1.025; } }
   /* the bar: where TAP TO CONTINUE will be */
-  .bar { left: 830px; top: 1042px; width: 260px; height: 3px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.2); box-shadow: 0 0 0 1px rgba(40, 0, 10, 0.25);
+  /* (at the screen's foot, whatever its shape: as Welcome's) */
+  .bar { position: fixed; left: calc(50% - 130px); bottom: calc(32px + env(safe-area-inset-bottom)); width: 260px; height: 3px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.2); box-shadow: 0 0 0 1px rgba(40, 0, 10, 0.25);
     animation: load-rise 0.7s 0.25s cubic-bezier(0.23, 1, 0.32, 1) both; }
   @keyframes load-rise { from { opacity: 0; translate: 0 40px; } }
   .bar b { display: block; height: 100%; border-radius: 2px; background: #fff; box-shadow: 0 0 8px rgba(255, 236, 200, 0.9); transition: width 0.25s; }

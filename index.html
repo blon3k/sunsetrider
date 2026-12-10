@@ -20,7 +20,7 @@
       #boot .c img { left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; transition: opacity 0.6s; }
       #boot .c img.in { opacity: 1; }
       #boot .d img { left: 700px; top: 366px; width: 520px; height: 347px; filter: drop-shadow(0 12px 24px rgba(40, 0, 10, 0.55)); animation: boot-in 0.9s cubic-bezier(0.23, 1, 0.32, 1) both; }
-      #boot i { position: absolute; left: 830px; top: 1042px; width: 260px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.2); box-shadow: 0 0 0 1px rgba(40, 0, 10, 0.25); animation: boot-rise 0.7s 0.25s cubic-bezier(0.23, 1, 0.32, 1) both; }
+      #boot i { position: fixed; left: calc(50% - 130px); bottom: calc(32px + env(safe-area-inset-bottom)); width: 260px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.2); box-shadow: 0 0 0 1px rgba(40, 0, 10, 0.25); animation: boot-rise 0.7s 0.25s cubic-bezier(0.23, 1, 0.32, 1) both; }
       @keyframes boot-in { from { opacity: 0; scale: 0.9; filter: blur(12px); } }
       @keyframes boot-rise { from { opacity: 0; translate: 0 40px; } }
     </style>
@@ -28,7 +28,7 @@
   <body>
     <div id="boot">
       <div class="c"><img src="img/bg/land.webp" alt="" onload="this.className = 'in'" /></div>
-      <div class="d"><img src="img/welcome/logo.webp" alt="" /><i></i></div>
+      <div class="d"><img src="img/welcome/logo.webp" alt="" /></div><i></i>
     </div>
     <script>
       // fit.js's fitCss, before the code's here

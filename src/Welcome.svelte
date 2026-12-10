@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte'
   import { MAX_WIN } from './sr/math.js'
+  import { fit } from './fit.js'
 
   // WELCOME (Figma 4:1693), over the desert (the scene, bare): the logo drops in, the three stone cards rise one after another, their
   // chequered flags waving; the FS emblem bobs with a shine running over it and its HIDDEN EPIC BONUS badge wobbles under a twinkling
@@ -8,6 +9,30 @@
   // intro: come from the loading screen (its tag in the middle glides up to its place here, its full bar opens into TAP TO CONTINUE)
   let { onstart, intro = false } = $props()
   let leaving = $state(false)
+  // ---- the layout, the screen's own (not the 1920 × 1080 frame's): the logo over the three cards, in a row where the screen's wide, else
+  // the MAX WIN card on its own on top and the other two side by side under it; whichever shows them bigger. In the cards' own px (a card
+  // 488 × 709), scaled to fit between a little room at the top and TAP TO CONTINUE at the screen's foot. (The rows overlap where the top
+  // card's stone runs out under its words: the lower cards' flags come up over it)
+  const LOGO = [348, 232]
+  const LAYOUTS = {
+    row: { w: 1456, h: 939, logo: [554, 0], cards: [[0, 229], [488, 195], [968, 226]] },
+    stack: { w: 976, h: 1523, logo: [314, 0], cards: [[0, 814], [244, 195], [488, 814]] },
+  }
+  const TOP = 20, FOOT = 78 // (css px: room over it; and under it, for TAP TO CONTINUE)
+  let vw = $state(innerWidth), vh = $state(innerHeight)
+  const plan = $derived.by(() => {
+    const W = vw - 24, H = vh - TOP - FOOT
+    const [name, L, k] = Object.entries(LAYOUTS).map(([n, L]) => [n, L, Math.min(1.2, W / L.w, H / L.h)]).sort((a, b) => b[2] - a[2])[0]
+    return { name, L, k, x: (vw - L.w * k) / 2, y: TOP + (H - L.h * k) / 2 }
+  })
+  // from the loading screen: its tag (520 wide, its middle on the 1920 × 1080 frame's) glides up to the logo's place here; where that's
+  // from, in the logo's own px (it turns and scales about 50% 80%)
+  const glide = $derived.by(() => {
+    const { G } = fit(vw, vh), { L, k, x, y } = plan, o = [LOGO[0] / 2, LOGO[1] * 0.8], c = [LOGO[0] / 2, LOGO[1] / 2]
+    const s0 = (520 * G[0]) / (LOGO[0] * k), S = [G[4] + 960 * G[0], G[5] + 539.5 * G[0]]
+    const t = [0, 1].map((i) => (S[i] - (i ? y : x)) / k - L.logo[i] - o[i] - s0 * (c[i] - o[i]))
+    return `--gx0:${t[0]}px;--gy0:${t[1]}px;--gs0:${s0}`
+  })
   // (the MAX and RIDE stones carry their description in the picture; the FS card's is text, as in Figma, word for word)
   // the max win as the math has it (Figma's art says 67,000x: the game's cap is MAX_WIN)
   const max = `${MAX_WIN.toLocaleString('en-US')}x`
@@ -64,8 +89,10 @@
   onMount(() => {
     document.getElementById('boot')?.remove()
     const key = (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), go())
+    const size = () => ((vw = innerWidth), (vh = innerHeight))
     addEventListener('keydown', key)
-    return () => removeEventListener('keydown', key)
+    addEventListener('resize', size)
+    return () => (removeEventListener('keydown', key), removeEventListener('resize', size))
   })
 </script>
 
@@ -95,10 +122,10 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="welcome" class:leaving class:intro onpointerdown={go} bind:this={root}>
   <svg width="0" height="0" aria-hidden="true" style="position: absolute"><linearGradient id="lit" x2="0" y2="1"><stop offset="0.15" stop-color="#ffd838" /><stop offset="0.55" stop-color="#fccc18" /><stop offset="0.9" stop-color="#f6b80f" /></linearGradient></svg>
-  <div class="design">
-    <img class="logo" src="img/welcome/logo.webp" alt="Sunset Rider" bind:this={logo} />
+  <div class="layout {plan.name}" style="transform: translate({plan.x}px, {plan.y}px) scale({plan.k}); width: {plan.L.w}px; height: {plan.L.h}px">
+    <img class="logo" src="img/welcome/logo.webp" alt="Sunset Rider" bind:this={logo} style="left: {plan.L.logo[0]}px; top: {plan.L.logo[1]}px; {glide}" />
 
-    <section class="card fs" style:--n="0">
+    <section class="card fs" style:--n="0" style:left="{plan.L.cards[0][0]}px" style:top="{plan.L.cards[0][1]}px">
       <img class="stone" src="img/welcome/stone_fs.webp" alt="" />
       {@render flag(false)}
       <img class="emblem" src="img/welcome/fs.webp" alt="" />
@@ -108,7 +135,7 @@
       {@render desc('Motorycycle drops wild gas spillage', 107, 472)}
     </section>
 
-    <section class="card max" style:--n="1">
+    <section class="card max" style:--n="1" style:left="{plan.L.cards[1][0]}px" style:top="{plan.L.cards[1][1]}px">
       <img class="stone" src="img/welcome/stone.webp" alt="" style="top: 121px; height: 588px" />
       {@render flag(true)}
       <!-- the max win in the designer's glossy gold (art.py: welcome/maxwin, redrawn with the game's cap) -->
@@ -117,7 +144,7 @@
       {@render desc('Motorcycle drops wild gas spillage', 105, 514)}
     </section>
 
-    <section class="card ride" style:--n="2">
+    <section class="card ride" style:--n="2" style:left="{plan.L.cards[2][0]}px" style:top="{plan.L.cards[2][1]}px">
       <img class="stone" src="img/welcome/stone.webp" alt="" style="top: 121px; height: 588px" />
       {@render flag(true)}
       <div class="bike"><img src="img/welcome/bike.webp" alt="" /></div>
@@ -125,9 +152,9 @@
       {@render desc('Motorcycle drops wild gas spillage', 105, 514)}
     </section>
 
-    {#if intro}<i class="bar"></i>{/if}
-    <p class="tap" bind:this={tap}>TAP TO CONTINUE</p>
   </div>
+  {#if intro}<i class="bar"></i>{/if}
+  <p class="tap" bind:this={tap}>TAP TO CONTINUE</p>
 </div>
 
 <style>
@@ -135,25 +162,26 @@
   .welcome.leaving { pointer-events: none; }
   .card { transform-origin: 50% 60%; }
   /* the logo (789, 45; 348 × 232): dropped in, breathing, a shine over it now and then */
-  .logo { left: 789px; top: 45px; width: 348px; height: 232px; transform-origin: 50% 80%; animation: drop 0.9s 0.1s cubic-bezier(0.2, 1.5, 0.4, 1) both, breathe 3.6s 1s ease-in-out infinite alternate; filter: drop-shadow(0 10px 18px rgba(40, 0, 10, 0.5)); }
+  .layout { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+  .layout > * { position: absolute; }
+  .stack .fs, .stack .ride { z-index: 1; } /* (their flags over the top card's foot) */
+  .logo { width: 348px; height: 232px; transform-origin: 50% 80%; animation: drop 0.9s 0.1s cubic-bezier(0.2, 1.5, 0.4, 1) both, breathe 3.6s 1s ease-in-out infinite alternate; filter: drop-shadow(0 10px 18px rgba(40, 0, 10, 0.5)); }
   @keyframes drop { from { translate: 0 -260px; scale: 0.7; opacity: 0; } 40% { opacity: 1; } }
   @keyframes breathe { to { scale: 1.035; } }
   /* from the loading: the tag (520 wide, its middle on the screen's) glides up into place, overshoots a touch, settles. (Scaled about its
      origin, 50% 80%: from there its middle sits at 960, 540) */
   .intro .logo { animation: glide 1.05s cubic-bezier(0.45, 0, 0.25, 1) both, breathe 3.6s 1.2s ease-in-out infinite alternate; }
-  @keyframes glide { from { translate: -3px 413px; scale: 1.494; } 62% { translate: 0 -16px; scale: 0.965; } 80% { translate: 0 5px; scale: 1.012; } to { translate: 0 0; scale: 1; } }
+  @keyframes glide { from { translate: var(--gx0) var(--gy0); scale: var(--gs0); } 62% { translate: 0 -16px; scale: 0.965; } 80% { translate: 0 5px; scale: 1.012; } to { translate: 0 0; scale: 1; } }
   .intro .card { animation-delay: calc(0.5s + var(--n) * 0.14s), calc(1.6s + var(--n) * 0.3s); }
   /* and its full bar: a flash, it swells into a glowing pill round where the words go, and they open out of it from the middle */
-  .bar { left: 830px; top: 1042px; width: 260px; height: 3px; border-radius: 2px; background: #fff; box-shadow: 0 0 8px rgba(255, 236, 200, 0.9); animation: pill 0.85s 0.15s cubic-bezier(0.3, 0, 0.2, 1) both; }
+  /* the bar and the words: at the screen's foot, whatever its shape (Loading's bar's there too) */
+  .bar { position: fixed; left: calc(50% - 130px); bottom: calc(32px + env(safe-area-inset-bottom)); width: 260px; height: 3px; border-radius: 2px; background: #fff; box-shadow: 0 0 8px rgba(255, 236, 200, 0.9); animation: pill 0.85s 0.15s cubic-bezier(0.3, 0, 0.2, 1) both; }
   @keyframes pill { 0% { scale: 1 1; opacity: 1; } 20% { scale: 1.04 1.6; opacity: 1; filter: brightness(1.6) drop-shadow(0 0 10px #ffe7b0); } 55% { scale: 1.5 11; opacity: 0.55; border-radius: 2px / 1.4px; } 100% { scale: 1.6 12; opacity: 0; } }
   .intro .tap { animation: open 0.55s 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both, blink 1.6s 1.6s ease-in-out infinite; }
   @keyframes open { from { clip-path: inset(0 50%); letter-spacing: 0.3em; opacity: 0.4; filter: brightness(2); } to { clip-path: inset(0 -5%); } }
   /* the cards: FS (246, 274), MAX (734, 240), RIDE (1214, 271), each 488 wide; risen in turn, then floating */
   .card { width: 488px; height: 709px; animation: rise 0.8s calc(0.35s + var(--n) * 0.14s) cubic-bezier(0.2, 1.3, 0.4, 1) both, float calc(4.2s + var(--n) * 0.7s) calc(1.4s + var(--n) * 0.3s) ease-in-out infinite alternate; }
   .card > * { position: absolute; }
-  .card.fs { left: 246px; top: 274px; }
-  .card.max { left: 734px; top: 240px; }
-  .card.ride { left: 1214px; top: 271px; }
   @keyframes rise { from { translate: 0 140px; scale: 0.9; opacity: 0; } 50% { opacity: 1; } }
   @keyframes float { to { translate: 0 -7px; } }
   .stone { left: 0; top: 148px; width: 488px; height: 540px; filter: drop-shadow(0 18px 24px rgba(30, 0, 0, 0.45)); }
@@ -220,7 +248,7 @@
   @keyframes pop { from { transform: translateY(0.5em) scale(0) rotate(-24deg); } }
   @keyframes sway { from { rotate: -2.4deg; } to { rotate: -0.8deg; } }
   .desc { margin: 0; text-align: center; font: 400 24px/1.3 Rider, sans-serif; letter-spacing: 0.02em; text-transform: uppercase; color: #fff5da; opacity: 0.6; mix-blend-mode: plus-lighter; }
-  .tap { left: 760px; top: 1032px; width: 400px; margin: 0; text-align: center; font: 400 22px/23px Rider, sans-serif; letter-spacing: 0.06em; color: #fff; animation: fade 0.6s 1.2s both, blink 1.6s 2s ease-in-out infinite; }
+  .tap { position: fixed; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font: 400 22px/23px Rider, sans-serif; letter-spacing: 0.06em; color: #fff; animation: fade 0.6s 1.2s both, blink 1.6s 2s ease-in-out infinite; }
   @keyframes fade { from { opacity: 0; } }
   @keyframes blink { 50% { opacity: 0.4; } }
   @media (prefers-reduced-motion: reduce) { .welcome *, .welcome *::before { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; } }

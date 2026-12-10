@@ -15,6 +15,7 @@ export const SFX = [
   'reel_held', // the reel waited for comes down, over its reel_stop
   'scatter', // a free spins sign lands (step: how many so far)
   'anticipation', // a reel in suspense (looped: tension(), calm())
+  'thump', // over it, a hard drum beat, quicker and harder as it's waited for (tension())
   'lap', // the next of the free spins
   'rev', // a ride starts
   'route', // and its route (step: row, corner, snake, ramp, burnout)
@@ -41,10 +42,12 @@ export const SFX = [
   'go', // and off into it
   'god_mode', // the Golden Hour
   'bonus_end', // the bonus over: the motor killed
+  'heartbeat', // the God Ride, the music out: one beat, played at a tempo that climbs (heartbeat())
+  'drone', // and a low drone under it (looped)
   'start', // the welcome's tap: the kick-start
   'whistle', // the rider, tapped
 ]
-export const LOOPS = new Set(['reels', 'anticipation', 'engine', 'tyres', 'burnout', 'win_count'])
+export const LOOPS = new Set(['reels', 'anticipation', 'engine', 'tyres', 'burnout', 'win_count', 'drone'])
 // a climbing cue: [semitones a step, its first step, its last]: its take played that much faster each step (higher, and a touch shorter)
 export const PITCHED = { reel_stop: [1, 0, 5], scatter: [2, 1, 5], route: [2, 0, 4], shift: [1, 0, 5], wild_drop: [1, 0, 8], nitro: [2, 0, 3], letter: [2, 1, 6], upgrade: [2, 0, 2], win_line: [1, 0, 9] }
 export const pitch = (name, step = 0) => { const [k, a, b] = PITCHED[name] ?? [0, 0, 0]; return semis(k * (Math.max(a, Math.min(b, step | 0)) - a)) }
@@ -182,7 +185,9 @@ export function tension(n, d, pan = 0) {
   calm()
   if (!ready()) return
   const k = Math.max(1, Math.min(4, n)) - 1
-  waits = voice('anticipation', { volume: 0.75 + 0.15 * k, rate: semis(1.5 * k), pan: pan * 0.5 })
+  waits = voice('anticipation', { volume: (0.75 + 0.15 * k) * (heart ? 0.45 : 1), rate: semis(1.5 * k), pan: pan * 0.5 })
+  if (heart) race(k, d)
+  else pound(k, d)
   if (!waits) return
   const w = waits
   setTimeout(() => waits === w && calm(), (d + 1) * 1000) // (calm() ends it; this, if nothing does)
@@ -191,9 +196,38 @@ export function tension(n, d, pan = 0) {
 /** it's stopped: what was left of it cut short, the music back */
 export function calm() {
   if (!waits || !ctx) return
+  stopPound()
   hush(waits, 0.1)
   waits = null
   far(open(ctx), 1, 0.45)
+  if (heart) stopHeart(0.04) // (the God Ride's last reel down: the heart stops dead, and the answer's heard in the silence)
+}
+// the anticipation's beat: a hard drum, on a beat that quickens (110 bpm to 190-220, there as the wait's nearly done) and hits harder,
+// pitched up a little with it; the beats due in the next 0.15 s are put in place every 40 ms, and any still to come are dropped by calm()
+let drum = null
+function pound(k, d) {
+  stopPound()
+  const now = ctx.currentTime
+  drum = { t0: now, d: Math.max(0.6, d * 0.9), top: 190 + 10 * k, k, next: now + 0.03, beats: [], timer: setInterval(drumming, 40) }
+  drumming()
+}
+function drumming() {
+  const p = drum
+  if (!p || !ready()) return
+  p.next = Math.max(p.next, ctx.currentTime + 0.02)
+  while (p.next < ctx.currentTime + 0.15) {
+    const u = Math.min(1, (p.next - p.t0) / p.d), e = u * u * (3 - 2 * u)
+    const v = voice('thump', { volume: (0.7 + 0.35 * e) * (0.95 + 0.1 * Math.random()), rate: semis(1.5 * e + 0.5 * p.k), at: Math.max(0, p.next - ctx.currentTime) })
+    if (v) p.beats = [...p.beats.slice(-4), { ...v, at: p.next }]
+    p.next += 60 / (110 + (p.top - 110) * e)
+  }
+}
+function stopPound() {
+  const p = drum
+  if (!p) return
+  drum = null
+  clearInterval(p.timer)
+  for (const b of p.beats) if (b.at > ctx.currentTime) b.s.stop()
 }
 function far(hz, gain, t) {
   for (const [p, to] of [[mix.blur.frequency, hz], [mix.far.gain, gain]]) (p.cancelScheduledValues(ctx.currentTime), p.setTargetAtTime(to, ctx.currentTime, t))
@@ -201,6 +235,7 @@ function far(hz, gain, t) {
 /** the reels' own noise while they turn. 0 stops it; else how many reels are still going (of 1): quieter and slower as they come down */
 export function reels(level) {
   if (!ctx) return
+  if (heart && level && !heart.racing) quicken(80 + 30 * (1 - level), 0.8 + 0.25 * (1 - level), 0.5) // (the God Ride: a little quicker each reel down)
   if (!level) return void (whirr && (hush(whirr, 0.15), (whirr = null)))
   if (!whirr && !ready()) return
   whirr ??= voice('reels', { volume: 0 })
@@ -209,20 +244,30 @@ export function reels(level) {
   whirr.s.playbackRate.setTargetAtTime(0.85 + 0.15 * level, ctx.currentTime, 0.1)
 }
 
-// ---- the music: the base game's and the free spins' (tools/music.py). Each file has a little of its end before its start and of its start
-// after its end, so wherever a decoder's padding puts it, the stretch between from and to [s] joins itself
+// ---- the music: the base game's (tools/music.py), and a bonus's, a tier each, each hotter than the last (made with ElevenLabs by
+// tools/music.mjs from tools/music-prompts.js and cut into whole bars by tools/music_loop.py, which prints the bpm: the tempo played, to
+// the sample). Each file has a little of its end before its start and of its start after its end, so wherever a decoder's padding puts it,
+// the stretch between from and to [s] joins itself
 const track = (name, bars, bpm) => ({ url: `audio/${name}.m4a`, from: 0.2, to: 0.2 + (bars * 4 * 60) / bpm })
-export const TRACKS = { base: track('theme', 48, 140), bonus: track('bonus', 32, 168) }
-let wanted = 'base', band = null // what's wanted ('base', 'bonus', none); what plays: { kind, s, g }
+export const TRACKS = {
+  base: track('theme', 48, 140),
+  normal: track('free', 24, 150.0074), // the free spins, by their tier (fsTrigger's): surf rock at a gallop
+  super: track('super', 24, 159.9958), // desert rock, trumpets and whips
+  hidden: track('epic', 32, 160.0133), // the hidden (epic) bonus: the full western orchestra
+  god: track('god', 32, 175.9985), // the God spins: the golden hour's anthem
+}
+const KEPT = new Set(['base', 'normal']) // (the rest are let go once they've faded: they're seldom heard, and a decoded loop is big)
+let wanted = 'base', band = null, hushed = false // what's wanted (a TRACKS key, none); what plays: { kind, s, g }; held silent (the God Ride)
 const loading = {}
 const fetched = (kind) => (loading[kind] ??= get(TRACKS[kind].url).catch((e) => ((loading[kind] = null), Promise.reject(e))))
-/** for the loading screen: the base game's music and every effect, fetched and decoded (the free spins' music follows, unwaited) */
+/** for the loading screen: the base game's music and every effect, fetched and decoded (the normal free spins' music follows, unwaited;
+ *  the rest as they're wanted, the last playing till it's in) */
 export function load() {
   if (!maker) return Promise.resolve()
-  return Promise.all([fetched('base').then(() => void fetched('bonus').catch(() => {}), () => {}), loadSfx()])
+  return Promise.all([fetched('base').then(() => void fetched('normal').catch(() => {}), () => {}), loadSfx()])
 }
 async function sail() { // plays what's wanted, if it may be heard. The last goes on till the next is there
-  if (!wanted || !ctx || muted || !vol.music) return
+  if (!TRACKS[wanted] || !ctx || muted || !vol.music) return
   const kind = wanted
   let buffer
   try { buffer = await fetched(kind) } catch { return }
@@ -236,19 +281,75 @@ async function sail() { // plays what's wanted, if it may be heard. The last goe
     s.start(0, from)
     band = { kind, s, g }
   }
-  band.g.gain.setTargetAtTime(1, ctx.currentTime, 0.4)
+  band.g.gain.setTargetAtTime(hushed ? 0 : 1, ctx.currentTime, 0.4)
 }
 function fade(b) {
   b.g.gain.setTargetAtTime(0, ctx.currentTime, 0.4)
-  setTimeout(() => (b.s.stop(), b.g.disconnect()), 2500)
+  setTimeout(() => {
+    b.s.stop()
+    b.g.disconnect()
+    if (!KEPT.has(b.kind) && wanted !== b.kind && band?.kind !== b.kind) loading[b.kind] = null
+  }, 2500)
 }
-/** which music: 'base', 'bonus', or none. The old fades out, the new comes in from its top */
+/** which music: a TRACKS key ('base', a free spins tier: 'normal', 'super', 'hidden', or 'god'), or none. The old fades out, the new comes in
+ *  from its top */
 export function music(kind) {
+  if (hushed) heartbeat(false) // (other music asked for: the God Ride's over, whatever became of it)
   wanted = kind || null
   if (!ctx) return // (it's sailed at the first press)
   if (wanted) return void sail()
   if (band) (fade(band), (band = null))
 }
+// ---- the God Ride: the music held silent (it runs on, unheard) and in its place a heartbeat over a low drone. The beat is one take, played
+// by a clock here, so its tempo climbs and its pitch doesn't: a little quicker each reel down (reels()), and racing while the last reel's
+// waited for (tension()), the drone swelling and rising under it. As that reel lands (calm()) the heart stops dead, and the answer's heard
+// in the silence; heartbeat(false), the ride over, brings the music back
+let heart = null // { a, b, t0, t1 (its tempo: a → b bpm between t0 and t1), va, vb (its loudness, the same), next (the next beat's time), beats, hum, timer }
+const ease = (h, t, a, b) => a + (b - a) * Math.max(0, Math.min(1, (t - h.t0) / Math.max(0.01, h.t1 - h.t0)))
+function quicken(bpm, volume, over) {
+  const h = heart, now = ctx.currentTime
+  Object.assign(h, { a: ease(h, now, h.a, h.b), va: ease(h, now, h.va, h.vb), b: bpm, vb: volume, t0: now, t1: now + over })
+}
+function pulse() { // the beats due in the next 0.15 s, put in place
+  const h = heart
+  if (!h || !ready()) return
+  h.next = Math.max(h.next, ctx.currentTime + 0.02) // (after a pause, on from now: not every beat missed at once)
+  while (h.next < ctx.currentTime + 0.15) {
+    const v = voice('heartbeat', { volume: ease(h, h.next, h.va, h.vb) * (0.94 + 0.12 * Math.random()), at: Math.max(0, h.next - ctx.currentTime) })
+    if (v) h.beats = [...h.beats.slice(-3), { ...v, at: h.next }]
+    h.next += 60 / ease(h, h.next, h.a, h.b)
+  }
+}
+/** the last reel's waited for d s, k (0-3) the more that hangs on it: the heart races up to 136-160 bpm, there with a third of the wait to
+ *  go, and the drone swells and rises */
+function race(k, d) {
+  quicken(136 + 8 * k, 1.25, Math.max(0.4, d * 0.65))
+  heart.racing = true // (the reels() that follows, as this one stops, doesn't hold it back)
+  const h = heart, now = ctx.currentTime, end = now + Math.max(0.5, d)
+  if (!h.hum) return
+  for (const [p, to] of [[h.hum.g.gain, 1.1], [h.hum.s.playbackRate, semis(3 + k)]]) (p.cancelScheduledValues(now), p.setValueAtTime(p.value, now), p.linearRampToValueAtTime(to, end))
+}
+function stopHeart(fade) {
+  const h = heart
+  if (!h) return
+  heart = null
+  clearInterval(h.timer)
+  for (const b of h.beats) b.at > ctx.currentTime ? (b.gone = true, b.s.stop()) : hush(b, Math.max(fade, 0.12))
+  hush(h.hum, fade)
+}
+/** the God Ride: on, the music out and the heartbeat in; off, the heartbeat out (if it's still going) and the music back */
+export function heartbeat(on) {
+  hushed = !!on
+  if (!ctx) return
+  if (band) (band.g.gain.cancelScheduledValues(ctx.currentTime), band.g.gain.setTargetAtTime(hushed ? 0 : 1, ctx.currentTime, hushed ? 0.25 : 0.6))
+  if (!on) return void stopHeart(0.5)
+  if (heart || !ready()) return
+  const hum = voice('drone', { volume: 0.0001 }), now = ctx.currentTime
+  hum?.g.gain.setTargetAtTime(0.55, now, 0.8)
+  heart = { a: 80, b: 80, t0: now, t1: now, va: 0.8, vb: 0.8, next: now + 0.25, beats: [], hum, timer: setInterval(pulse, 40) }
+  pulse()
+}
+
 /** a big moment's up (a win screen, the free spins' start): the music steps back under it */
 export function duck(on) {
   if (ctx) mix.down.gain.setTargetAtTime(on ? 0.35 : 1, ctx.currentTime, on ? 0.1 : 0.5)

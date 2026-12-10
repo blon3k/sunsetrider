@@ -1,7 +1,7 @@
 // The renderer: one WebGL2 canvas, one shader, one growing vertex batch. Everything on the screen but the bottom bar is
 // textured triangles in it, so a frame is a handful of draw calls and no browser compositing. Blending is premultiplied
 // (ONE, 1 − srcA); a vertex's `add` takes the alpha out, which makes it linear dodge (plus-lighter) without a state
-// change. Blurs and drop shadows are textures, made once at load (blur()), never filters.
+// change. multiply() switches to a multiply blend for a while (one state change, flushed either side). Blurs and drop shadows are textures, made once at load (blur()), never filters.
 
 const VS = `#version 300 es
 layout(location = 0) in vec2 pos;
@@ -17,11 +17,13 @@ in vec2 t;
 in vec3 c;
 out vec4 o;
 uniform sampler2D img;
+uniform vec4 tint; // w 1: multiplying, by rgb where the texture's opaque
 void main() {
   vec4 p = texture(img, t, -.6); // a little sharper than the mip it would pick
   p.rgb = min(p.rgb * c.y, p.aaa);
   o = p * c.x;
   o.a *= 1. - c.z;
+  if (tint.w > .5) o.rgb = tint.rgb * o.a; // (blended DST_COLOR, 1 − srcA: what's under × mix(1, tint, alpha))
 }`
 const STRIDE = 7, MAX = 16384, SHUTTER = 1 / 120
 
@@ -49,6 +51,7 @@ export class Stage {
     gl.attachShader(this.prog, sh(gl.FRAGMENT_SHADER, FS))
     gl.linkProgram(this.prog)
     this.size = gl.getUniformLocation(this.prog, 'size')
+    this.tint = gl.getUniformLocation(this.prog, 'tint')
     this.vao = gl.createVertexArray()
     gl.bindVertexArray(this.vao)
     this.v = new Float32Array(MAX * STRIDE)
@@ -147,6 +150,7 @@ export class Stage {
     gl.activeTexture(gl.TEXTURE0)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.uniform4f(this.tint, 0, 0, 0, 0)
     this.tex = null
   }
   /** a texture to paint on, w × h px */
@@ -173,6 +177,14 @@ export class Stage {
     f()
     this.release()
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  }
+  /** what's drawn till multiply(null) multiplies what's under it by rgb (0…1 each) where it's opaque, as a multiply layer does; its
+      own colour's not used, only its alpha (and its alpha argument). Not for additive drawing */
+  multiply(rgb) {
+    const gl = this.gl
+    this.flush()
+    if (rgb) (gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA), gl.uniform4f(this.tint, rgb[0], rgb[1], rgb[2], 1))
+    else (gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA), gl.uniform4f(this.tint, 0, 0, 0, 0))
   }
   /** nothing's drawn outside (x, y, w, h) of view m until clip(null) */
   clip(box, m) {

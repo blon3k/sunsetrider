@@ -1,0 +1,42 @@
+desert.png
+size: 2048,4096
+filter: Linear,Linear
+pma: false
+sky-clean
+bounds: 3,3,1920,1080
+sun
+bounds: 3,2715,260,199
+sunHalo
+bounds: 3,2152,774,557
+sunLight
+bounds: 269,2715,260,199
+cloud-corner-left
+bounds: 1405,2152,515,229
+cloud-upper-left
+bounds: 535,2715,381,159
+cloud-top-center
+bounds: 3,3014,220,47
+cloud-high-right
+bounds: 922,2715,481,128
+cloud-corner-right
+bounds: 783,2152,616,246
+cloud-middle-left
+bounds: 3,2920,423,88
+cloud-low-left
+bounds: 1249,2920,317,60
+cloud-low-center
+bounds: 1706,2715,198,63
+cloud-middle-right
+bounds: 1572,2920,270,58
+cloud-low-right
+bounds: 859,2920,384,60
+cloud-fine-right
+bounds: 229,3014,299,42
+cloud-haze-left
+bounds: 534,3014,387,38
+cloud-haze-right
+bounds: 432,2920,421,75
+cloud-faint-left
+bounds: 1409,2715,291,106
+foreground
+bounds: 3,1089,1920,1057

@@ -7,10 +7,12 @@ export const SFX_PROMPTS = [
   { name: 'click', prompt: 'Crisp game menu button click sound effect, a short bright wooden tick, close up', seconds: 0.15, mean: -30 },
   { name: 'spin', prompt: 'Cartoon slot reels kicking off: a quick dirt bike throttle blip with a short mechanical clack and a light whoosh', seconds: 0.55, mean: -25 },
   { name: 'reels', prompt: 'Slot machine reels spinning fast: a steady soft mechanical whirr with light ratchet ticking, constant even volume, seamless loop', seconds: 3, loop: true, mean: -29 },
-  { name: 'reel_stop', prompt: 'Slot machine reel stopping: one short, solid, dry thud with a tiny crunch of dirt', seconds: 0.3, mean: -23 },
+  { name: 'reel_stop', prompt: 'A slot machine reel snapping to a stop: a loud, crisp, punchy mechanical clack, like a heavy wooden block slammed shut with a metal latch click, a short solid thump underneath and a little gravel crunch; bright, snappy and clear, close-miked, no echo', seconds: 0.4, mean: -18 },
   { name: 'reel_held', prompt: 'A heavy slot reel slamming to a stop: a deep punchy thud, a metal clang and a spray of gravel', seconds: 0.6, mean: -20 },
-  { name: 'scatter', prompt: 'Bonus symbol landing in a cartoon western slot game: a bright cowbell clang and a warm twangy guitar chord with a short gold sparkle', seconds: 0.9, mean: -21 },
-  { name: 'anticipation', prompt: 'Tense suspense bed: a low dirt bike engine idling roughly on the brake, a fast tremolo low surf guitar note and desert wind, dark and tense, constant even volume, no melody, no fade, seamless loop', seconds: 6, loop: true, mean: -22 },
+  { name: 'scatter', prompt: 'Free spins bonus symbol slamming onto a slot reel: a punchy heavy metal clank with a deep thump, then a bright magical shimmer swelling up and one clear golden chime ding, exciting and clean, no voice', seconds: 1.1, mean: -19 },
+  { name: 'anticipation', prompt: 'Cinematic suspense bed: fast tremolo low strings on one dark note over a deep warm sub drone, tense and clean, high quality orchestral recording, constant even volume, no drums, no melody, no fade, seamless loop', seconds: 6, loop: true, mean: -23 },
+  // over it, while the reel's waited for: a hard beat, played at a tempo that climbs (sound.js: tension())
+  { name: 'thump', prompt: 'One single huge hard cinematic kick drum hit: a heavy deep boom with a sharp punchy attack, like a trailer impact drum, dry and tight, no reverb tail, no music', seconds: 0.5, mean: -17 },
   { name: 'lap', prompt: 'Next free spin: a quick motorbike gear click and a short happy throttle blip', seconds: 0.5, mean: -25 },
   // ---- the ride: the bike over the reels
   { name: 'rev', prompt: 'Dirt bike engine revving hard twice, brap brap, with a couple of exhaust pops', seconds: 1, mean: -21 },
@@ -30,7 +32,7 @@ export const SFX_PROMPTS = [
   { name: 'letter', prompt: 'Cartoon game collectible pickup: a bright twangy guitar note with a small coin ding', seconds: 0.5, mean: -22 },
   { name: 'upgrade', prompt: 'Cartoon game power-up: a rising twangy guitar strum, sparkling chimes and a bell, level up', seconds: 1.2, mean: -20 },
   // ---- wins
-  { name: 'win_line', prompt: 'Slot machine payline win: a cheerful bright guitar strum and a short jingle of coins', seconds: 0.9, mean: -22 },
+  { name: 'win_line', prompt: 'Satisfying slot game win: a crisp bright gold coin ka-ching with a sparkling bell ding on top and a soft warm shimmer tail, rewarding, clean and punchy, no voice, no music', seconds: 1, mean: -20 },
   // the win screen: a stinger at every tier it climbs to, each a bigger bang, the money counter looped under the count, and the figure landing
   { name: 'win_small', prompt: 'Happy slot machine win hit: a bright punchy bass boom, a short cheerful twangy guitar and brass stab, cowbell and a sparkling burst of coins', seconds: 2, mean: -19 },
   { name: 'win_big', prompt: 'Big win hit in a cartoon western slot game: a punchy boom with a cymbal crash, a triumphant brass fanfare with twangy guitar, cowbells and a shower of coins, warm and full, not shrill', seconds: 2.5, mean: -18.5 },
@@ -46,6 +48,10 @@ export const SFX_PROMPTS = [
   { name: 'go', prompt: 'Dirt bike taking off fast: a throttle twist, the engine roaring away and a whoosh', seconds: 0.8, mean: -21 },
   { name: 'god_mode', prompt: 'Magical golden moment at sunset: a deep resonant bell toll, shimmering rising chimes and a warm choir swell', seconds: 3, mean: -19 },
   { name: 'bonus_end', prompt: 'Dirt bike engine switched off: it sputters and backfires as it dies, the wheels roll to a stop, then one distant bell rings out', seconds: 2, mean: -21 },
+  // the God Ride: the music out, a heartbeat (one beat, played at a tempo that climbs) and a low drone under it, both rising as the last
+  // reel's waited for (sound.js: heartbeat())
+  { name: 'heartbeat', prompt: 'One single heavy human heartbeat, a deep booming lub-dub thump, close and muffled as if heard from inside the chest, dry, no reverb, no music', seconds: 0.6, mean: -18 },
+  { name: 'drone', prompt: 'Dark ominous low drone for suspense: a deep sub bass hum with a faint eerie metallic shimmer and distant desert wind, constant, no melody, no beats, no fade, seamless loop', seconds: 8, loop: true, mean: -27 },
   // ---- the welcome's tap, and the rider tapped
   { name: 'start', prompt: 'Dirt bike kick-start: the kick lever, the engine sputters, catches and revs up, brap', seconds: 1.5, mean: -20 },
   { name: 'whistle', prompt: 'A young man whistling a cheerful short rising two-note whistle', seconds: 0.8, mean: -23 },
