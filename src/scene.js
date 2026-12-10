@@ -80,6 +80,8 @@ const tierOf = (m) => (m >= 10 ? 2 : m >= 5 ? 1 : 0)
 // the tread: how long each bit of it stays, then how long it takes to cool away (s); the brown it multiplies what it crosses by
 const TREAD = [0.55, 0.9], RUBBER = [0.38, 0.2, 0.13]
 const ROUTES = ['row', 'corner', 'snake', 'ramp', 'burnout'] // (sound.js has a lick for each)
+// the ride's pace (design px/s: a cell's ~146 px), and a burnout's donut's share of it
+const RIDE = { v: 560, burn: 0.75 }
 
 export class Scene {
   constructor(gl, data) {
@@ -208,11 +210,13 @@ export class Scene {
     if (this.phase !== 'spin') this.spin({ turbo: this.turbo })
     this.godReels = Array.from(word, (ch) => LETTER_ID[ch])
     const board = reels.map((hits, col) => Array.from({ length: ROWS }, (_, row) => hits.includes(row) ? this.godReels[col] : NO_LETTER))
-    // one letter from the word: the lanes still riding into the last reel (every letter so far on their row). If any are, the last reel
-    // holds back and crawls in, the rest goes dark, and where its letter could land pulses; the more lanes, the more it's wound up
-    const last = REELS - 1, live = [...Array(ROWS).keys()].filter((y) => reels.slice(0, last).every((hits) => hits.includes(y)))
-    this.godLanes = live.length ? { col: last, rows: live } : null
-    await this.land(board, { anticipation: reels.map((_, r) => (r === last && live.length ? 2 + live.length : 0)) })
+    // the lanes still riding (every letter so far on their row): from the third reel on, while any are, each reel holds back and crawls
+    // in, the rest goes dark, and where its letter could land pulses; wound up more with each reel (and the more lanes), and held a little
+    // longer each, so a 1000x buy is watched letter by letter, not over in a second
+    const lanes = reels.map((_, r) => [...Array(ROWS).keys()].filter((y) => reels.slice(0, r).every((hits) => hits.includes(y))))
+    const ant = reels.map((_, r) => (r >= 2 && lanes[r].length ? Math.min(4, r - 1 + (lanes[r].length > 1)) : 0))
+    this.godLanes = Object.fromEntries(lanes.map((rows, r) => [r, rows]).filter(([r]) => ant[r]))
+    await this.land(board, { anticipation: ant, hold: ant.map((n) => 0.6 + 0.12 * n) })
     this.godLanes = null
     // the word spelled: its row lights up, as a win
     if (win && lane != null) {
@@ -226,14 +230,14 @@ export class Scene {
     await this.after(0.65)
   }
   /** the outcome: the reels stop on board, one after another; the ones in suspense (anticipation) wait, and crawl in */
-  land(board, { anticipation = [], sticky = [] } = {}) {
+  land(board, { anticipation = [], sticky = [], hold = [] } = {}) {
     if (this.phase !== 'spin') this.spin({ turbo: this.turbo })
     const K = SPIN[this.turbo]
     let end = Math.max(WIND + K.first, this.rc + K.dec + 0.12)
     this.reels.forEach((R, r) => {
       R.fin = board[r]
       R.ant = anticipation[r] || 0
-      if (r) end += R.ant ? K.wait : K.next
+      if (r) end += R.ant ? K.wait * (hold[r] ?? 1) : K.next
       if (R.ant) ((R.dec = K.crawl), (R.held = CRAWL))
       // the stop: a whole number of cells on, the new symbols coming from out of sight above
       const u = this.rc - R.start, far = R.v * (R.dec * (1 + R.held)) / 2
@@ -260,7 +264,7 @@ export class Scene {
         R.land = this.t
         const fs = R.fin.some((s) => s === SYM.FS)
         const pan = (R.r - 2.5) * 0.12
-        if (R.ant) calm()
+        if (R.ant) calm(!this.reels[R.r + 1]?.ant) // (the God Ride's heart goes on from one reel in suspense to the next)
         sfx('reel_stop', { step: R.r, what: !!R.ant, pan, volume: 0.95 }) // (a step up each, as they come down)
         if (fs) sfx('scatter', { step: this.reels.filter((q) => q.land >= 0 && q.fin.includes(SYM.FS)).length, pan })
         if (R.ant) this.quake += 6 // (a plain stop only dips the board)
@@ -365,7 +369,10 @@ export class Scene {
     if (!R) return
     const { path } = R, L = path.at(-1).s
     // speed: slower through the bends, faster once boosted, faster still when hurried
-    const here = sample(path, R.s), bend = Math.abs(here.k)
+    // the bend coming up (the next 150 px, nearer counting more): it brakes for it before it's in it, and powers out after
+    const here = sample(path, R.s)
+    let bend = 0
+    for (const d of [0, 40, 80, 120, 160]) bend = Math.max(bend, Math.abs(sample(path, R.s + d).k) * (1 - d / 260))
     // gears: the revs climb through each, and at the top it shifts: they fall, the bike lurches on, the pipe pops (a burst of pace each time)
     const g = GEARS[Math.min(R.gear, GEARS.length - 1)]
     R.rpm += (dt * this.fast * (1 - SHIFT_DROP)) / g
@@ -378,7 +385,10 @@ export class Scene {
       this.kick(1.2)
     }
     R.lurch *= Math.exp(-7 * dt)
-    const v = (1000 + 70 * Math.min(R.gear, 6)) * (1 - clamp(bend * 40, 0, 0.16)) * (1 + 0.4 * R.lurch) * R.boost * (this.turbo ? 1.5 : 1) * this.fast
+    // (slow enough to follow: a cell in about a quarter of a second, a little quicker each gear; easing off in the bends; a burnout's donut slower still)
+    const goal = RIDE.v * (1 + 0.06 * Math.min(R.gear, 6)) * (here.burn ? RIDE.burn : 1 - clamp(bend * 28, 0, 0.38)) * (1 + 0.3 * R.lurch) * R.boost * (this.turbo ? 1.35 : 1) * this.fast
+    R.vel = R.vel == null ? goal : R.vel + (goal - R.vel) * Math.min(1, dt * (goal < R.vel ? 6 : 2.5)) // (it brakes harder than it pulls)
+    const v = R.vel
     R.s = Math.min(L, R.s + v * dt)
     const p = sample(path, R.s)
     this.engine?.rate((0.72 + 0.62 * R.rpm + 0.03 * Math.min(R.gear, 5)) * (p.air ? 1.25 : 1)) // (off the ground, it revs free)
@@ -396,7 +406,7 @@ export class Scene {
     // go after it, not at the route's joins); the slide follows on a soft spring, one easy swing past and back as a real one settles; the
     // front stays on the line (bikeAt) and the bars point where it's going: opposite lock
     R.kS = (R.kS ?? 0) + (p.k - (R.kS ?? 0)) * Math.min(1, dt * 12)
-    const slide = clamp(R.kS * 4200, -32, 32) + (p.burn ? 30 * Math.sign(p.k || R.kS || 1) : 0)
+    const slide = clamp(R.kS * 4200, -32, 32) + (p.burn ? 38 * Math.sign(p.k || R.kS || 1) : 0) // (a donut: its rear swung right out round its front)
     for (let i = 0; i < 3; i++) ((R.slideV += (110 * (slide - R.slide) - 12 * R.slideV) * (dt / 3)), (R.slide += R.slideV * (dt / 3)))
     R.steer += (clamp(-0.9 * R.slide + 1500 * R.kS, -40, 40) - R.steer) * Math.min(1, dt * 14)
     if (Math.abs(R.slide) > 9 && !R.drifting) ((R.drifting = true), (R.skid = sfx('drift', { volume: 0.7 })))
@@ -633,11 +643,11 @@ export class Scene {
       // its edges lit: two bright rails running the reel's height, flickering
       for (const e of [-0.5, 0.5]) st.draw(T.glow_gold, mul(G, [14, 0, 0, BOARD[3] * 1.4, cx(R.r) + e * CW, BOARD[1] + BOARD[3] / 2]), (0.8 + 0.2 * Math.sin(t * 23 + e)) * k, 1, 1)
       // God Mode's last letter: each lane still riding lit along its row, and the empty cell at its end (where the T would land) pulsing
-      const god = this.godLanes
-      if (god?.col === R.r) {
-        const beat = 0.6 + 0.4 * Math.max(0, Math.sin((6 + 6 * p) * a)) ** 2
-        for (const y of god.rows) {
-          st.draw(T.glow_gold, mul(G, [BOARD[2] * 1.05, 0, 0, CH * 0.95, BOARD[0] + BOARD[2] / 2, cy(y)]), 0.22 * k, 1, 1)
+      const rows = this.godLanes?.[R.r]
+      if (rows) {
+        const beat = 0.6 + 0.4 * Math.max(0, Math.sin((6 + 6 * p) * a)) ** 2, lit = (R.r + 1) * CW // (lit as far as it's got)
+        for (const y of rows) {
+          st.draw(T.glow_gold, mul(G, [lit * 1.05, 0, 0, CH * 0.95, BOARD[0] + lit / 2, cy(y)]), 0.22 * k, 1, 1)
           st.draw(T.glow_white, mul(G, [CW * (1.2 + 0.15 * beat), 0, 0, CH * (1.2 + 0.15 * beat), cx(R.r), cy(y)]), 0.5 * beat * k, 1, 1)
           st.draw(T.glow_orange, mul(G, [CW * 2, 0, 0, CH * 1.6, cx(R.r), cy(y)]), 0.45 * beat * k, 1, 1)
         }
@@ -1041,46 +1051,49 @@ export class Scene {
 }
 
 // ---- the route ----
-/** a Rider Run's route as a path: from off the board on its side, through each cell's middle, off the other side; a ramp's
-    gap in the air, a burnout two circles round its block. Samples every few px: x, y, s (distance), a (heading), k (bend) */
+/** a Rider Run's route as a path: from off the board on its side, along each cell's middle, off the other side, as a road's laid: straight
+    along the cells, each turn a quarter circle inside its corner cell (half a cell's radius: in at one side's middle, out at the next's),
+    a ramp's gap in the air, a burnout's donut a loop on the row: straight into it, twice round its block's middle, straight out on the
+    same line. Samples every 6 px: x, y, s (distance), a (heading), k (bend) */
 function route(r) {
   const dir = r.fromLeft ? 1 : -1
   const P = r.path.map(([c, y]) => [cx(c), cy(y)])
   const first = P[0], last = P.at(-1)
-  const pts = [[first[0] - dir * CW * 1.6, first[1]], [first[0] - dir * CW * 0.8, first[1]], ...P]
-  const air = new Set() // index of the point a jump leaves from
+  const pts = [[first[0] - dir * CW * 1.6, first[1]], ...P]
+  const air = new Set() // the segments (pts[i] → pts[i + 1]) a jump's in the air over
   if (r.jump) {
     const i = r.path.findIndex(([c, y]) => c === r.jump.from[0] && y === r.jump.from[1])
-    if (i >= 0) air.add(i + 2)
+    if (i >= 0) air.add(i + 1)
   }
-  let burn = null
+  let loop = null
   if (r.burnout) {
-    const [bx, by] = r.burnout.center, X = BOARD[0] + (bx + 0.5) * CW, Y = BOARD[1] + (by + 0.5) * CH
-    burn = { X, Y, from: pts.length }
-    const a0 = Math.atan2(last[1] - Y, last[0] - X), rad = Math.hypot(last[0] - X, last[1] - Y) * 0.9
-    // round it twice, the way it's going (clockwise if it came in above the middle going right)
-    const turn = Math.sign(dir * (last[1] < Y ? 1 : -1)) || 1
-    for (let i = 1; i <= 48; i++) {
-      const a = a0 + turn * (i / 48) * TAU * 2
-      pts.push([X + Math.cos(a) * rad, Y + Math.sin(a) * rad])
-    }
-    burn.to = pts.length
-    pts.push([last[0] + dir * CW * 0.9, last[1]], [last[0] + dir * CW * 3.2, last[1]])
+    // the loop: round the block's middle, touching the row (its radius the row's distance from it) where the row crosses the middle
+    const [bx, by] = r.burnout.center, X = BOARD[0] + (bx + 0.5) * CW, Y = BOARD[1] + (by + 0.5) * CH, row = last[1]
+    pts.push([X, row])
+    loop = { at: pts.length - 1, X, Y, r: Math.abs(row - Y), a0: Math.atan2(row - Y, 0), turn: -dir * Math.sign(row - Y) }
+    pts.push([X + dir * CW * 3.6, row])
   } else {
     const prev = P.length > 1 ? P.at(-2) : [last[0] - dir, last[1]]
-    const d = Math.hypot(last[0] - prev[0], last[1] - prev[1]) || 1, ux = (last[0] - prev[0]) / d, uy = (last[1] - prev[1]) / d
-    pts.push([last[0] + ux * CW * 0.9, last[1] + uy * CH * 0.9], [last[0] + ux * CW * 2.4, last[1] + uy * CH * 2.4])
+    const d = Math.hypot(last[0] - prev[0], last[1] - prev[1]) || 1
+    pts.push([last[0] + ((last[0] - prev[0]) / d) * CW * 2.6, last[1] + ((last[1] - prev[1]) / d) * CH * 2.6])
   }
-  // Catmull-Rom through the points (corners rounded), sampled finely
-  const out = []
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)]
-    const n = 14
-    for (let j = 0; j < n; j++) {
-      const u = j / n, u2 = u * u, u3 = u2 * u
-      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3)
-      out.push({ x: f(p0[0], p1[0], p2[0], p3[0]), y: f(p0[1], p1[1], p2[1], p3[1]), air: air.has(i), airU: u, burn: burn && i >= burn.from - 1 && i < burn.to })
-    }
+  const out = [], STEP = 6, R0 = 0.5 * Math.min(CW, CH)
+  const line = (a, b, o) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP); for (let j = 0; j < n; j++) out.push({ x: lerp(a[0], b[0], j / n), y: lerp(a[1], b[1], j / n), ...o }) }
+  const arc = (X, Y, rad, a0, sweep, o) => { const n = Math.max(2, Math.ceil((Math.abs(sweep) * rad) / STEP)); for (let j = 0; j < n; j++) { const a = a0 + (sweep * j) / n; out.push({ x: X + Math.cos(a) * rad, y: Y + Math.sin(a) * rad, ...o }) } }
+  let from = pts[0]
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], c = pts[i + 1], o = { air: air.has(i - 1) }
+    if (loop?.at === i) { line(from, b, o); arc(loop.X, loop.Y, loop.r, loop.a0, loop.turn * TAU * 2, { burn: true }); from = b; continue }
+    if (!c) { line(from, b, o); break }
+    const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1])
+    const u = [(b[0] - a[0]) / l1, (b[1] - a[1]) / l1], w = [(c[0] - b[0]) / l2, (c[1] - b[1]) / l2]
+    const th = Math.atan2(u[0] * w[1] - u[1] * w[0], u[0] * w[0] + u[1] * w[1]) // (how far it turns there, signed)
+    if (Math.abs(th) < 1e-3) { line(from, b, o); from = b; continue }
+    const tn = Math.tan(Math.abs(th) / 2), t = Math.min(R0 * tn, l1 / 2, l2 / 2), rad = t / tn, side = Math.sign(th)
+    const s0 = [b[0] - u[0] * t, b[1] - u[1] * t], m = [s0[0] - side * u[1] * rad, s0[1] + side * u[0] * rad]
+    line(from, s0, o)
+    arc(m[0], m[1], rad, Math.atan2(s0[1] - m[1], s0[0] - m[0]), th, {})
+    from = [b[0] + w[0] * t, b[1] + w[1] * t]
   }
   out.push({ x: pts.at(-1)[0], y: pts.at(-1)[1] })
   return measure(out)

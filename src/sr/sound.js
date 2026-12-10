@@ -182,7 +182,7 @@ let waits = null // the anticipation that sounds
 /** a reel's waited for, d s; n: how much hangs on it (the more, the higher and louder the bed). The music's far off and dull, behind a rock,
  *  till calm() */
 export function tension(n, d, pan = 0) {
-  calm()
+  calm(false)
   if (!ready()) return
   const k = Math.max(1, Math.min(4, n)) - 1
   waits = voice('anticipation', { volume: (0.75 + 0.15 * k) * (heart ? 0.45 : 1), rate: semis(1.5 * k), pan: pan * 0.5 })
@@ -193,14 +193,14 @@ export function tension(n, d, pan = 0) {
   setTimeout(() => waits === w && calm(), (d + 1) * 1000) // (calm() ends it; this, if nothing does)
   far(320, 0.4, 0.09)
 }
-/** it's stopped: what was left of it cut short, the music back */
-export function calm() {
+/** it's stopped: what was left of it cut short, the music back. end: no other reel's waited for after it (the God Ride's heart stops then) */
+export function calm(end = true) {
   if (!waits || !ctx) return
   stopPound()
   hush(waits, 0.1)
   waits = null
   far(open(ctx), 1, 0.45)
-  if (heart) stopHeart(0.04) // (the God Ride's last reel down: the heart stops dead, and the answer's heard in the silence)
+  if (heart && end) stopHeart(0.04) // (the God Ride's last reel down: the heart stops dead, and the answer's heard in the silence)
 }
 // the anticipation's beat: a hard drum, on a beat that quickens (110 bpm to 190-220, there as the wait's nearly done) and hits harder,
 // pitched up a little with it; the beats due in the next 0.15 s are put in place every 40 ms, and any still to come are dropped by calm()
