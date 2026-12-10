@@ -1,0 +1,5 @@
+This is a crop of a flat vector desert background (cartoon, flat cel-shaded shapes, no outlines, warm sunset palette of oranges, reds and dark maroons). The flat pure magenta (#FF00FF) areas are holes where desert bushes were removed.
+
+Paint over the magenta areas ONLY with what lies BEHIND the removed bushes: continue the surrounding ground exactly — the same flat orange sand bands, the same darker red and maroon rock and shadow shapes, the same lighter orange highlight streaks — carried smoothly through each hole so every band and shape runs on unbroken from one side to the other, in the same flat vector style with crisp edges and no gradients or texture.
+
+Nothing new in front: no bushes, no plants, no grass, no rocks that aren't already partly there, no cactus, no shadows of plants. Leave every pixel outside the magenta areas exactly unchanged. Same framing, same size and aspect ratio. No magenta may remain.

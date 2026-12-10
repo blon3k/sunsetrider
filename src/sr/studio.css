@@ -1,0 +1,155 @@
+/* Neo Studios shared UI (ported from Muertos Madness / Overload studio-ui.css), recoloured for Sunset Rider. */
+@font-face{font-family:Rubik;src:url('../../assets/fonts/rubik.ttf');font-weight:300 900}
+@font-face{font-family:'Nunito Sans';src:url('../../assets/studio/nunito-sans-regular.woff2');font-weight:400}
+@font-face{font-family:'Nunito Sans';src:url('../../assets/studio/nunito-sans-bold.woff2');font-weight:700}
+@font-face{font-family:Lilita;src:url('../../assets/fonts/lilita-one-regular.ttf')}
+@font-face{font-family:Unbounded;src:url('../../assets/fonts/unbounded-800.woff2') format('woff2');font-weight:800}
+@font-face{font-family:Unbounded;src:url('../../assets/fonts/unbounded-900.woff2') format('woff2');font-weight:900}
+/* Neo Studios UI: Muertos HUD atlas, design coordinates, fonts and panel tokens. */
+:root{--studio-cyan:#ffb02e;--studio-panel:#0e0806f5;--studio-card:#24140ee6;--studio-tile:#1b1310eb;--studio-chip:#3a2a24}
+.betbarv4,.bonusbetbarv3{pointer-events:none!important;visibility:hidden!important}
+.betbarv4 .betbarv4__quickbet-popup,.bonusbetbarv3 .bonusbetbarv3__popup{display:none!important}
+.neo-studio-hud{position:fixed;inset:0;z-index:160;pointer-events:none;font-family:Rubik,'Nunito Sans',Arial,sans-serif;color:white}
+.neo-studio-hud[hidden],.neo-studio-hud [hidden]{display:none!important}
+.studio-stage{position:absolute;pointer-events:none}
+.studio-main-tile,.studio-control-tile,.studio-bet-chip{position:absolute;background:var(--studio-tile);border-radius:18px;pointer-events:none}
+.studio-bet-chip{background:var(--studio-chip)}
+.studio-button,.studio-bet-hit,.studio-skip{position:absolute;border:0;background:none;padding:0;cursor:pointer;color:white;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.studio-button{display:block;outline-offset:6px}
+.studio-button:disabled,.studio-bet-hit:disabled{cursor:default}
+.studio-button:focus-visible,.studio-bet-hit:focus-visible,.studio-skip:focus-visible{outline:4px solid var(--studio-cyan);border-radius:18px}
+.studio-button:active:not(:disabled){scale:.94}
+.studio-sprite{position:absolute;display:block;background-repeat:no-repeat;background-size:1024px 1024px;pointer-events:none}
+.studio-menu{background:var(--studio-tile);border-radius:18px}
+.studio-count{position:absolute;inset:0;display:grid;place-items:center;font:800 49px/1 Rubik,Arial,sans-serif;color:#000;pointer-events:none}
+.studio-count.white{color:#fff;text-shadow:0 0 8px #000}
+.studio-turbo.is-twin .studio-sprite{filter:drop-shadow(22px 0 0 #ffb02e);margin-left:-42px!important}
+.studio-readout{position:absolute;pointer-events:none;white-space:nowrap}
+.studio-label,.studio-value{position:absolute;left:0;right:0;display:block;font-family:Rubik,'Nunito Sans',Arial,sans-serif;line-height:1;font-variant-numeric:tabular-nums}
+.studio-label{font-weight:700;color:var(--studio-cyan)}
+.studio-value{font-weight:800;color:white}
+.studio-bet-hit{border-radius:18px}
+.studio-skip{display:flex;align-items:center;justify-content:center;gap:22px;border:4px solid var(--studio-cyan);border-radius:18px;background:var(--studio-tile);font:800 44px/1 Rubik,Arial,sans-serif}
+.studio-skip svg{width:70px;height:58px;fill:currentColor;flex:none}
+.studio-skip span{display:flex;flex-direction:column;gap:11px}
+.studio-skip small{font:700 25px/1 Rubik,Arial,sans-serif;color:var(--studio-cyan)}
+.studio-skip:hover:not(:disabled){color:var(--studio-cyan)}
+.studio-skip:disabled{opacity:.45;cursor:default}
+.is-phone .studio-up,.is-phone .studio-down{background:var(--studio-chip);border-radius:18px}
+.is-phone .studio-up .studio-sprite,.is-phone .studio-down .studio-sprite{scale:.9}
+.is-phone.is-bonus .studio-turbo{background:var(--studio-tile);border-radius:18px}
+.is-phone .studio-skip{flex-direction:column;gap:12px;font-size:34px}
+.is-phone .studio-skip svg{width:57px;height:45px}
+.is-phone .studio-skip small{display:none}
+.studio-popup-layer{position:fixed;inset:0;z-index:230;pointer-events:none}
+.studio-popup{position:fixed;box-sizing:border-box;padding:22px 22px 24px;border-radius:20px;background:#000c;color:white;pointer-events:auto;max-height:70dvh;overflow:auto;box-shadow:0 15px 50px #0006;backdrop-filter:blur(10px)}
+.studio-popup h2{margin:0;font:900 23px/1.1 Rubik,Arial,sans-serif;letter-spacing:.03em}
+.studio-popup-sub{margin:5px 0 20px;font:500 12px/1.3 Rubik,Arial,sans-serif;letter-spacing:.05em;color:#ff8a3d}
+.studio-options{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.studio-popup-auto .studio-options{grid-template-columns:repeat(4,minmax(0,1fr))}
+.studio-option{padding:10px 2px;border:2px solid transparent;border-radius:9px;background:#ffd9a3;color:#3b1606;min-height:40px;font:800 12px/1.2 Rubik,Arial,sans-serif;cursor:pointer;white-space:nowrap}
+.studio-option:hover{background:#ffe6c2;border-color:#ff8a3d}
+.studio-option[aria-selected=true]{background:linear-gradient(#ffc84a,#d8461a);border-color:#ff8a3d;color:#fff}
+.studio-settings{display:grid;gap:15px}
+.studio-settings label{display:flex;align-items:center;gap:20px;font-weight:700}
+.studio-settings label span{width:50px;color:var(--studio-cyan)}
+.studio-settings input{flex:1;min-width:0;accent-color:#ffb02e;cursor:pointer}
+.studio-info-button{padding:12px;border:0;border-radius:8px;background:#ffb02e26;color:#fff;cursor:pointer;font:800 13px Rubik,Arial,sans-serif}
+.studio-info-button:hover{background:linear-gradient(#ffc84a,#d8461a)}
+.studio-confirm-wrap{position:fixed;inset:0;z-index:1400;display:grid;place-items:center;background:#140a0585;backdrop-filter:blur(10px);font-family:Rubik,Arial,sans-serif;color:white}
+.studio-confirm-panel{width:min(560px,94vw);box-sizing:border-box;background:var(--studio-panel);border-radius:12px;padding:26px 28px;box-shadow:0 18px 70px #0006}
+.studio-confirm-panel h1{font:900 25px/1.15 Rubik,Arial,sans-serif;letter-spacing:.02em;margin:0}
+.studio-confirm-subtitle{color:var(--studio-cyan);text-transform:uppercase;font-size:12px;font-weight:700;letter-spacing:.04em;margin:6px 0 22px}
+.studio-confirm-panel p:not(.studio-confirm-subtitle){font:400 14px/1.65 Rubik,Arial,sans-serif;color:#e0e5e8}
+.studio-check{display:block;margin:22px 0;font-size:13px;color:#c4cdd6}
+.studio-check input{accent-color:#ffb02e}
+.studio-confirm-actions{display:flex;justify-content:flex-end;gap:10px}
+.studio-confirm-actions button{padding:12px 20px;border:0;border-radius:7px;background:#ffb02e1a;color:#fff;cursor:pointer;font:800 13px Rubik,Arial,sans-serif}
+.studio-confirm-actions button.primary{background:#ffb02e;text-shadow:0 2px 0 #7d3a216b}
+
+/* The same dialog chrome and typography as Muertos' shared InfoModal. */
+.info-overlay,.round-modal-backdrop{background:#140a0585!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important}
+.info-overlay .dialog,.round-modal{font-family:Rubik,'Nunito Sans',Arial,sans-serif!important;width:min(1000px,94vw)!important;max-height:min(90dvh,980px)!important;background:var(--studio-panel)!important;border:0!important;border-radius:12px!important;box-shadow:0 18px 70px #00000059!important;color:#fff!important;overflow:hidden!important}
+.info-overlay .dialog-header{padding:20px 20px 14px 28px!important;border-bottom:1px solid #ffb02e26!important;background:none!important}
+.info-overlay h1{font:400 clamp(19px,2.8vw,30px)/1.15 Rider,Rubik,Arial,sans-serif!important;letter-spacing:.04em!important;margin:0!important}
+.info-overlay .close{width:44px!important;height:44px!important;border:0!important;border-radius:8px!important;background:#ffb02e1a!important;color:#fff!important}
+.info-overlay .close:hover{background:linear-gradient(#ffc84a,#d8461a)!important}
+.info-overlay .content{padding:6px clamp(14px,3vw,30px) 28px!important;scrollbar-width:thin;scrollbar-color:#ffb02e transparent}
+.info-overlay section{margin-bottom:26px!important;padding:0!important;background:none!important;border:0!important}
+.info-overlay h2{margin:8px 0 12px!important;font:400 16px/1.3 Rider,Rubik,Arial,sans-serif!important;letter-spacing:.06em!important;text-transform:uppercase!important;color:#ffb02e!important}
+.info-overlay h3{font-family:Rubik,Arial,sans-serif!important;color:#fff!important;font-weight:800!important}
+.info-overlay p,.info-overlay li,.info-overlay td{font-family:Rubik,Arial,sans-serif!important;font-weight:400!important;font-size:13.5px!important;line-height:1.65!important;color:#e0e5e8!important}
+.info-overlay p{margin:0 0 8px!important}
+.info-overlay table{width:100%!important;border-collapse:separate!important;border-spacing:0 6px!important;margin-bottom:8px!important}
+.info-overlay th{padding:0 12px 2px!important;text-align:left!important;font:700 12px Rubik,Arial,sans-serif!important;letter-spacing:.05em!important;text-transform:uppercase!important;color:#ffb02e!important;background:none!important;border:0!important}
+.info-overlay td{padding:10px 12px!important;background:var(--studio-card)!important;border:0!important}
+.info-overlay td:first-child{border-radius:10px 0 0 10px!important}
+.info-overlay td:last-child{border-radius:0 10px 10px 0!important}
+.info-overlay .symbol-payout{color:#fff!important;font-weight:800!important}
+.info-overlay .special-card,.info-overlay .tiers article,.info-overlay .ways-callout,.info-overlay .control-item{background:var(--studio-card)!important;border:0!important;border-radius:12px!important}
+.info-overlay .note{color:#c4cdd6!important}
+.info-overlay .mode-description{font-weight:400!important;color:#c4cdd6!important}
+.info-overlay .content{touch-action:auto!important}
+.info-overlay .table-wrap{touch-action:pan-x pan-y;scrollbar-width:thin;scrollbar-color:#ffb02e transparent}
+.neo-buy-overlay{background:#140a0585!important;backdrop-filter:blur(10px)!important}
+.neo-buy-dialog .close{background:#ffb02e1a!important}
+.neo-buy-dialog .buy-card{background:var(--studio-card)!important;border-radius:14px!important;box-shadow:inset 0 1px #ffffff06!important}
+.neo-buy-dialog .buy-card.active{box-shadow:inset 0 0 0 2px #ff6a1a!important}
+.neo-buy-dialog .action.disable{background:transparent!important;box-shadow:inset 0 0 0 2px #ff6a1a!important;text-shadow:none!important}
+.neo-buy-dialog .confirmation::after{content:'Stays active for each spin until you disable it.';font:500 12px/1.4 Rubik,Arial,sans-serif;color:#9fb4bd;margin-top:10px}
+
+/* First-frame loader and running progress use Muertos' wordmark placement. */
+.splash-container{background:#000!important}
+.splash-panel{position:absolute!important;inset:0!important;background:#000!important;width:100%!important;height:100%!important}
+.splash-video{position:absolute!important;left:50%!important;top:44.6%!important;transform:translate(-50%,-50%)!important;width:min(40vw,71.1vh)!important;height:auto!important;object-fit:contain!important}
+.splash-container .progress-wrap{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;transform:none!important;pointer-events:none!important}
+.splash-container .progress-dots{position:absolute!important;left:50%!important;top:84.6%!important;transform:translate(-50%,-50%)!important;display:flex!important;gap:calc(min(40vw,71.1vh)*.0258)!important}
+.splash-container .loading-dot{width:max(5px,calc(min(40vw,71.1vh)*.0235))!important;height:max(5px,calc(min(40vw,71.1vh)*.0235))!important;background:#3a2414!important;border:0!important;border-radius:50%!important}
+.splash-container .loading-dot.filled{background:#ffb02e!important;box-shadow:0 0 6px #ffb02e88!important}
+.splash-container .progress-label{position:absolute!important;left:50%!important;top:89%!important;transform:translate(-50%,-50%)!important;font:900 max(10px,calc(min(40vw,71.1vh)*.033))/1 Rubik,Arial,sans-serif!important;letter-spacing:.04em!important;color:#ffffffc7!important}
+#neo-boot{position:fixed;inset:0;z-index:3000;background:#000;pointer-events:none}
+#neo-boot img{position:absolute;left:50%;top:44.6%;transform:translate(-50%,-50%);width:min(40vw,71.1vh);height:auto}
+@media(orientation:portrait){.splash-video,#neo-boot img{width:min(62vw,71.1vh)!important}}
+@media(max-width:500px),(max-height:420px){.info-overlay h2{font-size:12.5px!important}.info-overlay p,.info-overlay li,.info-overlay td{font-size:11.5px!important}}
+@media(max-width:760px){.info-overlay .dialog-header{padding-left:20px!important}}
+@media(max-height:420px){.info-overlay .dialog{max-height:96dvh!important}.info-overlay .dialog-header{padding:8px 8px 6px 14px!important}.info-overlay h1{font-size:15px!important}.info-overlay .close{width:30px!important;height:30px!important}.info-overlay .content{padding:4px 10px 12px!important}}
+
+/* Review revision 2026-11-11: unscaled text, fixed intro cards, mobile controls. */
+.intro-container .intro-cta{width:auto!important;height:auto!important;aspect-ratio:auto!important;left:0!important;right:0!important;bottom:max(24px,env(safe-area-inset-bottom))!important;transform:none!important;scale:none!important;filter:none!important;animation:none!important;text-align:center!important;font:700 clamp(18px,2.2vw,25px)/1.4 Arial,Helvetica,sans-serif!important;letter-spacing:.02em!important;color:#fff!important;text-shadow:0 2px 3px #000!important;-webkit-text-stroke:0!important}
+.info-overlay th>span{display:inline-block!important;margin-inline-start:.3em!important}
+.studio-info-button{min-height:44px!important;font-size:14px!important}
+.studio-popup{box-sizing:border-box!important}
+.studio-settings label{min-height:36px}
+.is-phone .studio-menu{border-radius:22px}
+@media(max-width:720px) and (orientation:portrait){
+ .intro-container .intro-logo{top:max(12px,env(safe-area-inset-top))!important;width:min(46vw,21dvh,200px)!important}
+ .intro-container .intro-card-row{display:grid!important;grid-template-columns:repeat(2,min(40vw,22dvh,190px))!important;grid-template-rows:repeat(2,min(40vw,22dvh,190px))!important;justify-content:center!important;align-content:center!important;gap:10px!important;width:100%!important;height:auto!important;min-height:0!important;padding:0!important;margin:25px 0 0!important;overflow:clip!important;scroll-snap-type:none!important;scroll-padding:0!important;touch-action:manipulation!important;cursor:pointer!important;box-sizing:border-box!important}
+ .intro-container .intro-card-slot{width:100%!important;max-width:none!important;height:100%!important;min-width:0!important;scroll-snap-align:none!important;--rest-y:0px!important;--rest-scale:1!important}
+ .intro-container .intro-card-slot:nth-child(3){grid-column:1 / -1;width:min(40vw,22dvh,190px)!important;justify-self:center!important}
+ .intro-container .intro-card{height:100%!important;aspect-ratio:1!important}
+ .intro-container .intro-cta{bottom:max(20px,env(safe-area-inset-bottom))!important;font-size:20px!important}
+}
+@media(max-height:450px) and (orientation:landscape){.intro-container .intro-cta{bottom:max(6px,env(safe-area-inset-bottom))!important;font-size:18px!important}}
+
+/* UI revision R2: comfortable HUD insets and studio text prompt. */
+.intro-container .intro-cta{font-family:'Nunito Sans',Arial,sans-serif!important;font-weight:700!important;letter-spacing:0!important;text-shadow:none!important;filter:none!important}
+.neo-studio-hud{padding-bottom:env(safe-area-inset-bottom,0px)}
+.studio-popup{padding:24px!important}
+.studio-main-tile{border:1px solid #ffffff12;box-sizing:border-box}
+.studio-label,.studio-value{margin:0!important;padding:0!important;box-sizing:border-box}
+@media(max-width:720px) and (orientation:portrait){.studio-stage{margin-bottom:env(safe-area-inset-bottom,0px)}}
+
+/* R4: spacing in Game Info's Controls list, separate from the game HUD. */
+.info-overlay .control-list{display:grid!important;gap:12px!important;padding:0!important;margin:14px 0 0!important;list-style:none!important}
+.info-overlay .control-list .control-item{display:flex!important;align-items:center!important;gap:18px!important;padding:16px 18px!important;margin:0!important;border:1px solid #ffb02e18!important;border-radius:12px!important;box-sizing:border-box!important;min-width:0!important}
+.info-overlay .control-item>div:first-child{flex:0 0 64px!important;margin:0!important}
+.info-overlay .control-item>div:last-child{flex:1!important;min-width:0!important;padding:0!important}
+.info-overlay .control-item h3{margin:0 0 5px!important;font-size:14px!important;line-height:1.35!important}
+.info-overlay .control-item p{margin:0!important;line-height:1.55!important}
+@media(max-width:720px){.info-overlay .control-list{gap:10px!important}.info-overlay .control-list .control-item{padding:14px!important;gap:14px!important}.info-overlay .control-item>div:first-child{flex-basis:48px!important;width:48px!important;height:48px!important}.info-overlay .control-item img{max-width:36px!important;max-height:36px!important}}
+
+/* R11: bet picker columns follow the widest amount label, so long currency prefixes stay inside their boxes. */
+.studio-popup-bet .studio-options{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(var(--studio-option-min,0px),calc((100% - 4*var(--studio-option-gap))/5))),1fr))}
+.studio-popup-bet .studio-options{--studio-option-gap:10px;gap:var(--studio-option-gap)}
+.studio-option{box-sizing:border-box;min-width:0;padding:10px 4px;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:420px){.studio-popup{padding:18px 16px 20px!important}.studio-popup-bet .studio-options{--studio-option-gap:8px}}

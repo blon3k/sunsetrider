@@ -1,0 +1,184 @@
+/* Sunset Rider page, loader and dialog layout. Colours/typography tokens come from studio.css. */
+html,body{margin:0;height:100%;background:#120806;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%}
+
+/* loader: Neo Studios wordmark, progress dots, percentage */
+#neo-boot{position:fixed;inset:0;z-index:3000;background:#000;transition:opacity .45s}
+#neo-boot img{position:absolute;left:50%;top:44.6%;transform:translate(-50%,-50%);width:min(40vw,71.1vh);height:auto}
+#neo-boot .boot-dots{position:absolute;left:50%;top:84.6%;transform:translate(-50%,-50%);display:flex;gap:calc(min(40vw,71.1vh)*.0258)}
+/* the original Neo Studios loader colours (Muertos Madness / Overload): blue dots, the next one pulsing */
+#neo-boot .boot-dots i{width:max(5px,calc(min(40vw,71.1vh)*.0235));height:max(5px,calc(min(40vw,71.1vh)*.0235));border-radius:50%;background:#152b40}
+#neo-boot .boot-dots i.on{background:#35d4eb;box-shadow:0 0 calc(min(40vw,71.1vh)*.012) rgba(53,212,235,.55)}
+#neo-boot .boot-dots i.current{animation:neo-pulse 1s ease-in-out infinite}
+@keyframes neo-pulse{0%,100%{background:#6e868a;box-shadow:none}50%{background:#c4eff7;box-shadow:0 0 calc(min(40vw,71.1vh)*.016) rgba(196,239,247,.7)}}
+#neo-boot .boot-label{position:absolute;left:50%;top:89%;transform:translate(-50%,-50%);font:900 max(10px,calc(min(40vw,71.1vh)*.033))/1 Rubik,Arial,sans-serif;letter-spacing:.04em;color:rgba(255,255,255,.78)}
+@media(orientation:portrait){#neo-boot img{width:min(62vw,71.1vh)}}
+#neo-boot.failed .boot-dots{display:none}
+#neo-boot.failed .boot-label{top:80%;width:min(86vw,560px);text-align:center;font:700 max(14px,calc(min(40vw,71.1vh)*.04))/1.35 Rubik,Arial,sans-serif;letter-spacing:0;color:#fff}
+
+#gameName{position:fixed;left:max(14px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:150;font:800 clamp(11px,1.15vw,17px)/1 Rubik,Arial,sans-serif;color:#fff;letter-spacing:.02em;text-shadow:0 1px 3px #000a;pointer-events:none}
+#gameName b{font-weight:800}
+@media(max-width:720px) and (orientation:portrait){#gameName{left:50%;transform:translateX(-50%);font-size:13px}}
+
+#toast{position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:2500;padding:12px 20px;border-radius:10px;background:var(--studio-panel);color:#fff;font:700 14px Rubik,Arial,sans-serif;box-shadow:0 10px 40px #0008;max-width:86vw;text-align:center}
+
+/* ---------------------------------------------------------------- game information dialog */
+.info-overlay{position:fixed;inset:0;z-index:1200;display:grid;place-items:center}
+.info-overlay .dialog{display:flex;flex-direction:column}
+.info-overlay .dialog-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.info-overlay .close{cursor:pointer;font:700 22px/1 Rubik,Arial,sans-serif;display:grid;place-items:center}
+.info-overlay .close svg{width:18px;height:18px;stroke:#fff;stroke-width:3}
+.info-overlay .content{overflow:auto;flex:1;min-height:0}
+.info-overlay .pay-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:6px 0 10px}
+.info-overlay .pay-card{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--studio-card);border-radius:12px}
+.info-overlay .pay-card img{width:58px;height:52px;object-fit:contain;flex:none}
+.info-overlay .pay-card ul{list-style:none;margin:0;padding:0}
+.info-overlay .pay-card li{font-size:12.5px!important;line-height:1.5!important;white-space:nowrap}
+.info-overlay .pay-card li b{display:inline-block;width:18px;color:#ffb02e;font-weight:800}
+.info-overlay .special-card{display:flex;gap:16px;align-items:flex-start;padding:14px 16px;margin:0 0 10px}
+.info-overlay .special-card img{width:74px;height:66px;object-fit:contain;flex:none}
+.info-overlay .special-card h3{margin:0 0 4px;font-size:14.5px}
+.info-overlay .special-card p{margin:0!important}
+.info-overlay .tiers{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.info-overlay .tiers article{padding:12px 14px}
+.info-overlay .tiers h3{margin:0 0 4px;font-size:13.5px}
+.info-overlay .route-demo{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;max-width:330px;margin:10px 0 6px}
+.info-overlay .route-demo i{aspect-ratio:1.1;border-radius:6px;background:#ffffff0d;display:grid;place-items:center;font:800 11px Rubik,Arial;color:#fff}
+.info-overlay .route-demo i.w{background:linear-gradient(#ffc84a,#d8461a)}
+.info-overlay .route-demo i.t{background:#ffb02e33}
+.info-overlay .control-list li img{display:block}
+
+/* ---------------------------------------------------------------- play-mode (buy) dialog */
+.neo-buy-overlay{position:fixed;inset:0;z-index:1100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;box-sizing:border-box;font-family:Rubik,Arial,sans-serif;color:#fff}
+.neo-buy-dialog{position:relative;width:min(1240px,100%);max-height:calc(100dvh - 130px);overflow:auto;scrollbar-width:thin}
+.neo-buy-dialog .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:4px}
+@media(max-width:1000px){.neo-buy-dialog .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.neo-buy-dialog .buy-card{display:flex;flex-direction:column;align-items:center;text-align:center;padding:16px 16px 16px;min-height:0;box-sizing:border-box}
+.neo-buy-dialog h2{margin:0 0 10px;font:400 30px/1 Rider,Rubik,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:#fff;text-shadow:0 3px 0 #0006}
+.neo-buy-dialog .desc{margin:0 0 10px;font:600 12.5px/1.45 Rubik,Arial,sans-serif;color:#e8dcd6;min-height:54px}
+.neo-buy-dialog .art{flex:1;display:grid;place-items:center;min-height:96px;width:100%}
+.neo-buy-dialog .art img{max-width:150px;max-height:120px;object-fit:contain;filter:drop-shadow(0 6px 10px #0008)}
+.neo-buy-dialog .art .stack{position:relative;width:170px;height:120px}
+.neo-buy-dialog .art .stack img{position:absolute;width:96px;height:auto;top:10px}
+.neo-buy-dialog .price{font:800 24px/1 Rubik,Arial,sans-serif;margin:8px 0 12px}
+.neo-buy-dialog .action{width:86%;padding:11px 0;border:0;border-radius:6px;background:linear-gradient(#ffc84a,#ef6a1c);color:#fff;font:900 20px/1 Rubik,Arial,sans-serif;letter-spacing:.02em;text-shadow:0 2px 0 #9b3a0c;cursor:pointer}
+.neo-buy-dialog .action:hover{filter:brightness(1.08)}
+.neo-buy-dialog .action:disabled{opacity:.45;cursor:default}
+.neo-buy-dialog .close{position:fixed;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));width:44px;height:44px;border:0;border-radius:50%;color:#fff;cursor:pointer;display:grid;place-items:center;z-index:2}
+.neo-buy-dialog .close svg{width:18px;height:18px;stroke:#fff;stroke-width:3}
+.neo-buy-bar{display:flex;align-items:center;justify-content:space-between;gap:30px;width:min(460px,100%);box-sizing:border-box;padding:12px 18px;border-radius:14px;background:var(--studio-tile);border:1px solid #ffffff12}
+.neo-buy-bar small{display:block;font:700 12px/1 Rubik,Arial,sans-serif;color:var(--studio-cyan);margin-bottom:4px}
+.neo-buy-bar b{font:800 19px/1 Rubik,Arial,sans-serif}
+.neo-buy-bar .bet{display:flex;align-items:center;gap:12px;text-align:right}
+.neo-buy-bar .arrows{display:flex;flex-direction:column;gap:4px}
+.neo-buy-bar .arrows button{width:34px;height:20px;border:0;background:none;cursor:pointer;padding:0}
+.neo-buy-bar .arrows button svg{width:26px;height:16px;fill:#ffb02e}
+.neo-buy-bar .arrows button:disabled svg{fill:#5a4a44}
+.neo-buy-confirm{position:fixed;inset:0;z-index:1300;display:grid;place-items:center;background:#140a0585;backdrop-filter:blur(8px)}
+.neo-buy-confirm .panel{width:min(440px,92vw);background:var(--studio-panel);border-radius:12px;padding:24px 26px;box-sizing:border-box;font-family:Rubik,Arial,sans-serif;color:#fff;box-shadow:0 18px 70px #0006}
+.neo-buy-confirm h3{margin:0 0 6px;font:900 22px/1.2 Rubik,Arial,sans-serif}
+.neo-buy-confirm p{margin:0 0 6px;font:400 14px/1.6 Rubik,Arial,sans-serif;color:#e7dcd8}
+.neo-buy-confirm .note{font-size:12px;color:#c9b4ab}
+.neo-buy-confirm .row{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.neo-buy-confirm button{padding:12px 20px;border:0;border-radius:7px;background:#ffb02e1a;color:#fff;cursor:pointer;font:800 13px Rubik,Arial,sans-serif}
+.neo-buy-confirm button.primary{background:linear-gradient(#ffc84a,#ef6a1c);text-shadow:0 2px 0 #9b3a0c}
+/* short windows (Engine's popout S, 400x225): the whole confirmation, with its buttons, stays on screen */
+.neo-buy-confirm .panel{max-height:calc(100dvh - 12px);overflow:auto}
+@media (max-height:440px){
+  .neo-buy-confirm .panel{width:min(520px,96vw);padding:10px 14px}
+  .neo-buy-confirm h3{font-size:16px;margin-bottom:2px}
+  .neo-buy-confirm p{font-size:11.5px;line-height:1.35;margin-bottom:3px}
+  .neo-buy-confirm .note{font-size:10.5px}
+  .neo-buy-confirm .row{margin-top:8px}
+  .neo-buy-confirm button{padding:8px 16px;font-size:12px}
+}
+@media(max-width:720px){.neo-buy-dialog .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:46px}.neo-buy-dialog .buy-card{min-height:0;padding:14px 10px}.neo-buy-dialog h2{font-size:21px}.neo-buy-dialog .desc{font-size:11px;min-height:0}.neo-buy-dialog .art{min-height:70px}.neo-buy-dialog .art img{max-height:70px}.neo-buy-dialog .price{font-size:18px}.neo-buy-dialog .action{font-size:15px}.neo-buy-dialog{max-height:calc(100dvh - 110px)}}
+
+/* ---------------------------------------------------------------- simulate panel (demo wallet) */
+.sim-panel{position:fixed;right:calc(max(12px,env(safe-area-inset-right)) + 50px);top:max(10px,env(safe-area-inset-top));z-index:900;font-family:Rubik,Arial,sans-serif;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.sim-toggle{padding:8px 14px;border:1px solid #ffffff1f;border-radius:10px;background:var(--studio-tile);color:#fff;font:800 12px/1 Rubik,Arial,sans-serif;letter-spacing:.06em;cursor:pointer}
+.sim-toggle span{color:var(--studio-cyan);margin-left:4px}
+.sim-toggle:hover{border-color:var(--studio-cyan)}
+.sim-list{width:min(270px,80vw);padding:12px;border-radius:14px;background:var(--studio-panel);box-shadow:0 14px 40px #0008;display:flex;flex-direction:column;gap:7px}
+.sim-list p{margin:0 0 4px;font:500 11.5px/1.4 Rubik,Arial,sans-serif;color:#d9c8bf}
+.sim-list .sim-note{margin:4px 0 0;color:#a8958c}
+.sim-btn{padding:10px 12px;border:0;border-radius:8px;background:#ffb02e1f;color:#fff;font:800 12.5px/1.2 Rubik,Arial,sans-serif;text-align:left;cursor:pointer}
+.sim-btn:hover{background:#ffb02e40}
+.sim-btn.hot{background:linear-gradient(#ffc84a,#ef6a1c);text-shadow:0 1px 0 #9b3a0c}
+.sim-panel.busy .sim-toggle{opacity:.45}
+@media(max-width:720px) and (orientation:portrait){.sim-panel{top:max(34px,env(safe-area-inset-top))}}
+.sim-list[hidden]{display:none!important}
+/* dev frame counter */
+.fps-meter{position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 38px);z-index:899;padding:4px 8px;border-radius:6px;background:#000a;color:#9effa8;font:700 11px/1.2 ui-monospace,Consolas,monospace;pointer-events:none}
+.fps-meter.bad{color:#ff8a7a}
+
+/* Game Information pictures */
+.info-overlay .route-svg{display:block;width:100%;max-width:240px;height:auto;margin:0 auto 8px;border-radius:10px;background:#0000002e;padding:4px;box-sizing:border-box}
+.info-overlay .fs-row{display:flex;justify-content:center;gap:4px;margin:2px 0 8px;min-height:46px;align-items:center}
+.info-overlay .fs-row img{width:42px;height:42px;object-fit:contain}
+.info-overlay .fs-row.word img{width:30px;height:38px}
+.info-overlay .hud-icon{position:relative;display:inline-block;overflow:hidden;flex:none}
+.info-overlay .hud-icon i{position:absolute;left:50%;top:50%;display:block}
+.info-overlay .icon-pair{display:inline-flex;gap:4px}
+.info-overlay .skip-icon{display:inline-grid;place-items:center;width:52px;height:40px;border-radius:9px;border:2px solid #ffb02e;font:900 13px Rubik,Arial;color:#fff}
+.info-overlay .control-item > div:first-child{display:flex;align-items:center;justify-content:center;min-width:76px}
+
+/* Bet Replay bar (replaces the spinbar: no betting in replay) */
+.replay-bar{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1100;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 16px;border-radius:16px;background:rgba(20,10,6,.86);box-shadow:0 6px 24px #0008;font-family:Rubik,Arial,sans-serif;color:#fff;max-width:calc(100vw - 20px);box-sizing:border-box;flex-wrap:wrap;justify-content:center}
+.replay-tag{font:900 13px Rubik,Arial;letter-spacing:.12em;color:#ffb02e;border:2px solid #ffb02e;border-radius:8px;padding:4px 8px}
+.replay-info{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.replay-info div{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}
+.replay-info span{font:800 10px Rubik,Arial;letter-spacing:.08em;color:#f7cdb9}
+.replay-info b{font:900 16px Rubik,Arial}
+.replay-error{font:700 14px Rubik,Arial;color:#ffd9c7;max-width:520px;text-align:center}
+.replay-play{font:900 16px Rubik,Arial;letter-spacing:.06em;color:#2a1004;background:linear-gradient(#ffd36b,#ff9a2e);border:0;border-radius:12px;padding:12px 22px;cursor:pointer;min-width:120px}
+.replay-play:disabled{opacity:.6;cursor:default}
+@media (max-width:480px){.replay-bar{gap:8px;padding:8px}.replay-info{gap:10px}.replay-info b{font-size:14px}.replay-play{padding:10px 16px;min-width:100px}}
+/* small windows (Engine's replay popout S, small phones): one compact row */
+@media (max-height:440px),(max-width:520px){
+  .replay-bar{flex-wrap:nowrap;gap:8px;padding:6px 8px;border-radius:12px;bottom:6px}
+  .replay-tag{font-size:10px;padding:3px 5px;border-width:1.5px}
+  .replay-info{gap:8px;flex-wrap:nowrap}
+  .replay-info span{font-size:8px;white-space:nowrap}
+  .replay-info b{font-size:12px;white-space:nowrap}
+  .replay-play{font-size:12px;padding:8px 10px;min-width:0;border-radius:9px}
+  .replay-error{font-size:11px}
+}
+/* narrowest windows (400 px wide) with long amounts: tighter still, so the button never runs off the bar */
+@media (max-width:430px){
+  .replay-bar{gap:6px;padding:5px 6px;max-width:calc(100vw - 8px)}
+  .replay-tag{font-size:9px;padding:3px 4px;letter-spacing:.06em}
+  .replay-info{gap:6px}
+  .replay-info b{font-size:11px}
+  .replay-play{font-size:11px;padding:7px 8px;letter-spacing:.02em}
+}
+
+/* sound on/off (Engine #107): always visible, top right, also in Bet Replay */
+.sound-toggle{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:950;width:40px;height:40px;padding:8px;border:0;border-radius:50%;background:rgba(20,10,6,.62);color:#fff;cursor:pointer;box-shadow:0 2px 10px #0006;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.sound-toggle svg{display:block;width:100%;height:100%}
+.sound-toggle.off{color:#ffb02e}
+.sound-toggle:hover{background:rgba(40,20,10,.8)}
+.sound-icon{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#2a1710;color:#fff}
+.sound-icon svg{width:30px;height:30px}
+@media (max-height:440px){.sound-toggle{width:32px;height:32px;padding:6px;top:6px;right:6px}}
+/* play-mode menu in short windows (Engine's popout S 400x225, popout L 800x450): a compact bar at the
+   bottom and small cards (4 per row, no descriptions' reserved height), so a whole card with its ACTIVATE
+   button is on screen and the rest is a short scroll away */
+@media (max-height:480px){
+  .neo-buy-overlay{gap:6px;padding:6px}
+  .neo-buy-dialog{max-height:calc(100dvh - 56px)}
+  .neo-buy-dialog .grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;padding:2px 40px 2px 2px!important}
+  .neo-buy-dialog .buy-card{padding:6px 5px}
+  .neo-buy-dialog h2{font-size:13px;margin-bottom:3px}
+  .neo-buy-dialog .desc{font-size:8.5px;line-height:1.25;min-height:0;margin-bottom:3px}
+  .neo-buy-dialog .art{display:none}
+  .neo-buy-dialog .price{font-size:13px;margin:2px 0 4px}
+  .neo-buy-dialog .action{font-size:11px;padding:6px 0;width:94%}
+  .neo-buy-dialog .close{width:32px;height:32px;right:6px;top:6px}
+  .neo-buy-bar{padding:5px 12px;gap:16px;width:min(360px,100%);border-radius:10px}
+  .neo-buy-bar small{font-size:9px;margin-bottom:2px}
+  .neo-buy-bar b{font-size:13px}
+  .neo-buy-bar .arrows button{height:14px}
+  .neo-buy-bar .arrows button svg{height:12px}
+}

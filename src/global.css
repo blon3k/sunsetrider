@@ -1,0 +1,29 @@
+@font-face { font-family: Rider; font-display: block; src: url('./fonts/rider-classic.woff2') format('woff2'); }
+@font-face { font-family: Sora; font-weight: 100 800; font-display: block; src: url('./fonts/sora.ttf') format('truetype'); }
+/* Gold digits for wild multipliers and connection wins on the board. */
+@font-face { font-family: RiderGold; font-display: block; src: url('./fonts/sunset-rider-gold.woff2') format('woff2'); }
+@font-face { font-family: RiderWins; font-display: block; src: url('./fonts/sunset-rider-wins.woff2') format('woff2'); }
+/* The same, one per palette, that palette its default: for the win screen's amount, drawn on a canvas (which can't pick a palette) */
+@font-face { font-family: RiderWinsBlue; font-display: block; src: url('./fonts/sunset-rider-wins-blue.woff2') format('woff2'); }
+@font-face { font-family: RiderWinsViolet; font-display: block; src: url('./fonts/sunset-rider-wins-violet.woff2') format('woff2'); }
+@font-face { font-family: RiderWinsSilver; font-display: block; src: url('./fonts/sunset-rider-wins-silver.woff2') format('woff2'); }
+@font-face { font-family: RiderWinsRainbow; font-display: block; src: url('./fonts/sunset-rider-wins-rainbow.woff2') format('woff2'); }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; background: #000; color: #fff; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; font-family: Sora, sans-serif; }
+img { -webkit-user-drag: none; }
+button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid #ffb120; outline-offset: 3px; }
+
+/* the Figma's 1920 × 1080 frame, put on the screen as the scene puts the game (fit.js): a screen's layout is written in design px */
+.design { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; transform: translate(var(--gx, 0px), var(--gy, 0px)) scale(var(--gs, 1)); pointer-events: none; }
+.design > * { position: absolute; }
+/* the backdrop's frame: covering the screen */
+.cover { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; transform: translate(var(--bx, 0px), var(--by, 0px)) scale(var(--bs, 1)); pointer-events: none; }
+
+.gold { position: relative; font-family: Rider, sans-serif; line-height: 1; text-transform: uppercase; white-space: nowrap; color: transparent; }
+.gold::before, .gold::after { content: attr(data-t); content: attr(data-t) / ""; position: absolute; inset: -0.3em -0.6em; display: grid; place-items: center; }
+.gold::before { background: linear-gradient(#edd62a 44%, #db8f00 50%); -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 0.14em #7a3a00; paint-order: stroke fill; filter: drop-shadow(0 0.06em 0 #4a1d00); translate: 0 0.07em; }
+.gold::after { background: linear-gradient(#ffe733, #ffb120); -webkit-background-clip: text; background-clip: text; }
+html #gameName { transform: none; position: fixed; left: max(36px * var(--gs, 1), 10px); top: max(36px * var(--gs, 1), 8px); z-index: 150; font: 400 clamp(10px, calc(21px * var(--gs, 1)), 21px) / 1 Rider, sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); letter-spacing: 0.04em; pointer-events: none; }
+html #gameName b { font-weight: 700; }

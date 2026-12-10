@@ -1,0 +1,20 @@
+{
+  "name": "sunset-rider",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "storybook": "storybook dev -p 6014 --no-open",
+    "build-storybook": "storybook build"
+  },
+  "devDependencies": {
+    "@esotericsoftware/spine-core": "4.3",
+    "@storybook/svelte-vite": "^10.6.7",
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "storybook": "^10.6.7",
+    "svelte": "^5.57.2",
+    "vite": "^8.3.4"
+  }
+}
